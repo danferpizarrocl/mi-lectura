@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mi Lectura</title>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1F7FB9"><link rel="icon" type="image/png" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="claude:search" content="Aplicación para registrar lecturas de medidores de luz y agua por casa. Lee boletas en PDF o foto, calcula el consumo, estima el pago y compara lo estimado con la boleta real. Pantallas simples para celular, con botones grandes amarillos y azules.">
+<style>
+@font-face{font-family:'Barlow';font-weight:500;font-display:swap;src:url(fuentes/barlow-500.woff2) format('woff2')}
+@font-face{font-family:'Barlow';font-weight:600;font-display:swap;src:url(fuentes/barlow-600.woff2) format('woff2')}
+@font-face{font-family:'Barlow';font-weight:700;font-display:swap;src:url(fuentes/barlow-700.woff2) format('woff2')}
+@font-face{font-family:'Barlow Condensed';font-weight:600;font-display:swap;src:url(fuentes/barlow-condensed-600.woff2) format('woff2')}
+@font-face{font-family:'Barlow Condensed';font-weight:700;font-display:swap;src:url(fuentes/barlow-condensed-700.woff2) format('woff2')}
+:root{--luz:#F5C431;--luzfg:#1C1F1E;--agua:#1F7FB9;--aguafg:#fff;--ac:#D2202A;--bg:#E4E2D8;--sf:#F6F5EF;--fg:#1C1F1E;--mu:#565C59;--li:#C6C4B8;--ok:#0B6B4F;--mal:#B3261E;--luz2:#8A6A00;--agua2:#0A4467;--casa:#FBFAF5;--con:'Barlow Condensed',Barlow,system-ui,sans-serif;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#232625;--sf:#2E3231;--fg:#F3F2EC;--mu:#B3B8B4;--li:#4A504D;--ok:#6FD6A6;--mal:#FF9C92;--luz2:#FBE7A5;--agua2:#B4DFF6;--casa:#ECEADE;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#232625;--sf:#2E3231;--fg:#F3F2EC;--mu:#B3B8B4;--li:#4A504D;--ok:#6FD6A6;--mal:#FF9C92;--luz2:#FBE7A5;--agua2:#B4DFF6;--casa:#ECEADE;color-scheme:dark}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:500 17px/1.4 Barlow,system-ui,Roboto,sans-serif}
+main{max-width:560px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top)) 16px calc(40px + env(safe-area-inset-bottom))}
+h1{font:700 32px/1.05 var(--con);margin:4px 0;min-width:0;overflow-wrap:anywhere}h2{font:700 24px/1.1 var(--con);margin:0 0 8px}p{margin:6px 0}
+.nota{color:var(--mu);font-size:15px}.mal{color:var(--mal);font-weight:600}.ok{color:var(--ok)}
+button{font:600 17px/1.2 Barlow,system-ui,Roboto,sans-serif;color:var(--fg);background:var(--sf);border:1px solid var(--mu);border-radius:12px;min-height:54px;padding:12px 16px;width:100%;margin:6px 0;cursor:pointer}
+button:disabled{opacity:.6}.pri{background:var(--ac);color:#fff;border-color:transparent}
+.cab{display:flex;align-items:center;gap:6px;margin:0 0 12px}.cab h1{flex:1;margin:0}.cab small{display:block;font:500 15px/1.3 Barlow,system-ui,sans-serif;color:var(--mu)}
+.volver,#menu,#tarro{flex:none;width:48px;min-height:48px;padding:0;margin:0;border:0;background:none;display:grid;place-items:center}.volver{margin-left:-14px}#menu,#tarro{margin-right:-10px}.volver svg,#menu svg,#tarro svg{width:28px;height:28px}
+.luz{--c:var(--luz);--cf:var(--luzfg);--c2:var(--luz2)}.agua{--c:var(--agua);--cf:var(--aguafg);--c2:var(--agua2)}
+.t{background:var(--sf);border:1px solid var(--li);border-radius:16px;padding:16px;margin:14px 0}
+dl{margin:0}dl div{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--li)}dl div:last-child{border:0}dt{color:var(--mu)}dd{margin:0;font-weight:600;text-align:right}
+label{display:block;margin:10px 0;font-size:15px;color:var(--mu)}
+input,textarea{display:block;width:100%;min-width:0;font:600 17px Barlow,system-ui;color:var(--fg);background:var(--bg);border:1px solid var(--mu);border-radius:12px;padding:12px;margin-top:4px;min-height:50px}
+.dos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.dos input{padding-inline:10px;font-size:16px}.num{font:700 44px/1.05 var(--con)}
+.fila{margin:11px 0}.fila div{display:flex;justify-content:space-between;gap:12px}.fila b{white-space:nowrap}.pista{display:block;height:13px;margin-top:4px;background:var(--li)}.pista i{display:block;height:13px;min-width:2px;background:var(--mu)}.pista i.hoy{background:var(--c)}.pista i.mod{background:var(--c2)}
+#foto img{width:100%;max-height:45vh;object-fit:contain;border-radius:12px;background:#000}
+dialog{width:calc(100% - 32px);max-width:480px;border:0;border-radius:18px;padding:20px;background:var(--sf);color:var(--fg)}dialog::backdrop{background:#0009}
+.alerta{padding:0;overflow:hidden;background:#B3141E;color:#fff;text-align:center}.alerta::backdrop{background:#000d}
+.alerta .franja{height:22px;background:repeating-linear-gradient(-45deg,#F4C430 0 16px,#141616 16px 32px)}
+.alerta .cu{padding:20px}.alerta svg{width:72px;height:72px;margin:0 auto 8px;display:block}
+.alerta h2{font:700 38px/1.05 var(--con);margin:0 0 12px;color:#fff}.alerta p{font-size:18px;margin:0 0 8px;color:#fff}.alerta .que{font-weight:700;font-size:20px;overflow-wrap:anywhere}
+.alerta button{width:100%;margin:12px 0 0;min-height:56px;font-size:18px;font-weight:700}.alerta #an{background:#fff;color:#141616;border-color:#fff}.alerta #as{background:none;color:#fff;border:2px solid #fff}
+/* Inicio y casa: los botones se reparten por igual todo el alto disponible. Con muchas casas, la pantalla se desplaza. */
+.llena{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+.llena>*{flex:none}.llena>.volver{align-self:flex-start}.reparte{flex:1 0 auto;display:grid;grid-auto-rows:minmax(104px,1fr);gap:12px;margin:10px 0}
+/* Placas de medidor: todo se mide contra la propia placa, así crece si es grande y se achica al repartir. --n = letras del nombre. */
+.placa{position:relative;background:var(--c);color:var(--cf);border:0;border-radius:18px;text-align:center}
+.placa>i,.cont>i{position:absolute;width:11px;height:11px;border-radius:50%;background:linear-gradient(135deg,#fff,#86867f);top:11px;left:11px}.placa>i:nth-of-type(2),.cont>i:nth-of-type(2){left:auto;right:11px}.placa>i:nth-of-type(3),.cont>i:nth-of-type(3){top:auto;bottom:11px}.placa>i:nth-of-type(4),.cont>i:nth-of-type(4){top:auto;left:auto;right:11px;bottom:11px}
+.reparte button{margin:0;height:100%;min-width:0;container-type:size;padding:0;display:block;overflow:hidden}
+.cont{position:relative;height:100%;padding:12px 20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4cqh}
+.enc{display:flex;align-items:center;justify-content:center;gap:12px;max-width:100%}.ico svg{display:block;width:1em;height:1em}.ico{flex:none}.enc>span:last-child{min-width:0}
+.nom{display:block;font:700 1em/1 var(--con);overflow-wrap:anywhere}
+.servicio .enc>.nom:last-child{min-width:1.9em;text-align:left}.servicio .nom{font-size:clamp(28px,19cqh,72px)}.servicio .ico{font-size:clamp(30px,21cqh,78px)}.servicio .med{font-size:min(20cqh,calc(108cqw / var(--k)),70px)}.servicio .deco svg{display:block;height:clamp(14px,8cqh,28px)}.servicio.agua .deco svg{height:clamp(34px,21cqh,88px)}.servicio .est{font-weight:700;font-size:clamp(16px,6.5cqh,21px)}
+.casa{--c:var(--casa);--cf:#1C1F1E}.casa .enc{flex-direction:column;gap:2.5cqh}.casa .ico{font-size:min(30cqh,56cqw,210px)}.casa .nom{font-size:clamp(28px,min(12cqh,calc(165cqw / var(--n))),66px)}.casa .dir{display:block;margin-top:5px;font-size:16px;line-height:1.25}
+.casa .usos{width:100%;max-width:340px;display:grid;gap:10px;text-align:left}.casa .uso{display:flex;align-items:center;justify-content:space-between;gap:10px}.uso b{display:block;font:700 23px/1.1 var(--con)}.uso span span{display:block;font-size:15px;font-weight:600}.casa .med{font-size:min(40px,calc(60cqw / var(--k)))}.casa .prox{font-size:16px}
+@container (max-height:400px){.casa .cont{gap:10px}.casa .prox{display:none}.casa .enc{flex-direction:row}.casa .ico{font-size:58px}.casa .nom{font-size:clamp(24px,calc(110cqw / var(--n)),40px)}.casa .enc>span:last-child{text-align:left}}
+@container (max-height:245px){.casa .med,.casa .dir{display:none}.casa .usos{grid-template-columns:repeat(2,minmax(0,1fr))}.casa .uso{justify-content:center;text-align:center}.casa .ico{font-size:44px}.casa .nom{font-size:clamp(22px,calc(110cqw / var(--n)),32px)}}
+@container (max-height:185px){.servicio .deco{display:none}}
+.reparte{grid-auto-rows:minmax(140px,1fr)}
+/* Números del medidor: tambores que giran hasta el valor. 1em = alto del tambor; --k = cantidad de tambores. */
+.med{display:inline-flex;gap:.07em;padding:.12em;background:#0C0D0D;border-radius:.15em;line-height:1}.med i{display:block;width:.62em;height:1em;overflow:hidden;border-radius:.07em;background:linear-gradient(#b4b1a5,#fbf9f0 28%,#fbf9f0 72%,#a5a295);color:#161616;font:600 1em/1 var(--con)}.med i.dec{background:linear-gradient(#8f1219,#d2202a 28%,#d2202a 72%,#8f1219);color:#fff}
+.med s{display:block;text-decoration:none;transform:translateY(-3em);animation:gira .8s cubic-bezier(.2,.8,.3,1)}.med s span{display:block;height:1em;font-size:.86em;height:1.163em;line-height:1.163em;text-align:center}.med u{align-self:center;text-decoration:none;color:#eee;font:600 .36em/1 var(--con);padding:0 .35em}
+@keyframes gira{from{transform:none}}@media(prefers-reduced-motion:reduce){.med s{animation:none}}
+.med u.coma{align-self:flex-end;padding:0 .04em;font-size:.8em;color:#fff}.med.quieto s{animation:none}.med i.vac{background:#3A3D3C}
+.ops{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:10px 2px 14px}.op{position:relative;display:grid;gap:4px;align-content:start;text-align:left;margin:0;padding:14px 12px;border:2px solid var(--li);border-radius:16px;background:var(--sf);color:var(--fg);font-weight:500;font-size:16px}
+.op b{font:700 clamp(28px,10vw,38px)/1 var(--con);overflow-wrap:anywhere}.op em{font:700 clamp(22px,7vw,27px)/1.1 var(--con)}.op[aria-pressed=true]{background:#ECEADE;color:#1C1F1E;border-color:var(--c);box-shadow:0 0 0 2px var(--c)}.op>svg{position:absolute;right:9px;top:10px;width:26px;height:26px}.op>span:first-child{font-weight:600;padding-right:28px}
+.sube{display:grid;grid-template-columns:58px minmax(0,1fr) 58px;gap:10px;margin:0 0 12px}.sube:not(:has(#igual)){grid-template-columns:1fr 1fr}.sube button{margin:0;padding:8px;min-height:56px;touch-action:manipulation}.sube .mm{font:700 34px/1 var(--con);background:var(--c);color:var(--cf);border-color:transparent}
+.avs{border-radius:18px;padding:16px;margin:0 0 14px;background:var(--c);color:var(--cf)}.avs h2{margin:0;font-size:28px}.avs button{background:none;color:inherit;border-color:currentColor;margin:10px 0 0}.avs .off{opacity:.75}
+.hrs{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.hrs span{background:#0C0D0D;color:#fff;border-radius:8px;padding:7px 12px;font:700 23px/1 var(--con)}
+.fi{display:flex;justify-content:space-between;align-items:center;gap:12px}.fi.h{min-height:58px}.fi.h+.fi.h{border-top:1px solid var(--li)}.fi.h b{font:700 30px/1.1 var(--con);margin-right:8px}.fi .x{flex:none;width:48px;min-height:48px;margin:0;padding:0;font-size:21px}
+.sw{flex:none;position:relative;display:block;width:60px;height:36px}.sw input{position:absolute;inset:-6px;width:72px;height:48px;min-height:0;margin:0;padding:0;opacity:0;z-index:1}.sw i{position:absolute;inset:0;border-radius:18px;background:#565C59;border:2px solid #fff}.sw i:after{content:'';position:absolute;width:24px;height:24px;border-radius:50%;background:#fff;top:4px;left:5px}.sw input:checked+i{background:#16724B}.sw input:checked+i:after{left:27px}.sw input:focus-visible+i{outline:3px solid var(--fg);outline-offset:2px}
+.nd{display:grid;grid-template-columns:62px 1fr 62px;gap:10px;align-items:center;text-align:center}.nd button{margin:0;padding:0;min-height:58px;font-size:28px}.nd b{display:block;font:700 46px/1 var(--con)}.nr{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}.nr button{margin:0;padding:0;min-height:48px}.nr [aria-pressed=true],.el[aria-checked=true]{background:#ECEADE;color:#1C1F1E;border-color:#1C1F1E}
+.el{display:grid;grid-template-columns:26px 1fr;gap:12px;align-items:center;text-align:left;margin:8px 0 0}.el i{width:24px;height:24px;border:2px solid var(--mu);border-radius:50%}.el[aria-checked=true] i{border:8px solid #D2202A;background:#fff}.el small{display:block;font-size:15px;font-weight:500}
+.hh{display:grid;grid-template-columns:1fr 16px 1fr;text-align:center;align-items:center;margin:12px 0}.hh b{display:block;background:#0C0D0D;color:#fff;border-radius:12px;font:700 58px/1.35 var(--con)}.hh button{font-size:26px;min-height:52px;padding:0}.hh strong{font-size:38px}
+.casilla{display:flex;align-items:center;gap:12px;min-height:48px;margin:0;color:var(--fg);font-size:17px}.casilla input{flex:none;width:28px;height:28px;min-height:0;margin:0;padding:0;accent-color:var(--ac)}
+.ult{grid-row:1/span 2;--c:var(--casa);--cf:#1C1F1E;display:flex;flex-direction:column;min-width:0}.ult .casa{flex:1;height:auto;background:none}.ult .cont>i,.ult>i:nth-of-type(2){display:none}.pie{flex:none;display:flex;justify-content:flex-end;gap:10px;padding:12px 12px 0}.pie button{position:relative;width:50px;height:50px;min-height:0;margin:0;padding:0;container-type:normal;display:grid;place-items:center;border-radius:50%;color:#1C1F1E;background:none;border:2px solid #1C1F1E33}.pie svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}.pie button:active{opacity:.5}
+.meses .tarro{width:28px;height:28px}.meses{display:grid;gap:8px;margin:0 0 18px}.meses button{margin:0;display:flex;align-items:center;gap:14px;text-align:left;border-color:var(--li)}.meses span{flex:1;min-width:0}.meses small{display:block;font-weight:500;font-size:15px;color:var(--mu);margin-top:2px}.meses b{font:700 30px/1 var(--con)}.meses svg{width:12px;height:20px;flex:none}.lecs.dosl{justify-content:space-evenly}.lecs.dosl .med{font-size:min(44px,calc(54cqw / var(--k)))}.lecs.dosl>svg{width:28px;height:44px}
+.desp{height:20px;margin:8px 0 6px;display:flex;border-radius:5px;overflow:hidden}.desp i{display:block;background:var(--c)}.desp i+i{background:repeating-linear-gradient(135deg,var(--c) 0 4px,var(--li) 4px 10px)}.entre{display:flex;justify-content:space-between;align-items:center;gap:12px}.entre b{font:700 27px/1.1 var(--con)}
+.ajuste{display:grid;grid-template-columns:50px minmax(0,1fr) 50px;gap:10px;align-items:center;width:100%;justify-items:center}.ajuste button{width:50px;height:64px;min-height:0;margin:0;padding:0;border:0;background:#1C1F1E;color:#fff;font:700 38px/1 var(--con)}.lec .ajuste .med{font-size:min(58px,calc(80cqw / var(--k)))}
+#rango{appearance:none;-webkit-appearance:none;width:100%;height:44px;min-height:0;margin:0;padding:0;border:0;background:none;--p:50%}#rango::-webkit-slider-runnable-track{height:10px;border-radius:5px;background:linear-gradient(90deg,#1C1F1E var(--p),#1C1F1E55 var(--p))}#rango::-webkit-slider-thumb{-webkit-appearance:none;width:34px;height:34px;margin-top:-12px;border-radius:50%;background:var(--ac);border:4px solid #fff}#rango::-moz-range-track{height:10px;border-radius:5px;background:#1C1F1E88}#rango::-moz-range-thumb{width:26px;height:26px;border-radius:50%;background:#D2202A;border:4px solid #fff}
+.ext{width:100%;padding:0 16px;display:flex;justify-content:space-between;font-size:15px;line-height:1.25;text-align:left}.ext span+span{text-align:right}
+.papel{container-type:inline-size;margin:18px 0;color:#1C1F1E}.hoja{background:#FBFAF5;border-top:13px solid var(--c);border-radius:14px 14px 0 0;padding:16px}.papel>svg{display:block;width:100%;height:12px}.papel small{display:block;color:#565C59;font-size:15px}.papel hr{border:0;border-top:2px dashed #B9B7AB;margin:14px 0}.papel h2{font-size:22px}.tot{font:700 min(54px,16cqw)/1 var(--con)}.papel .entre>svg{width:58px;height:58px;flex:none}
+.lecs{display:grid;grid-template-columns:auto auto auto auto;justify-content:space-between;align-items:end;gap:4px}.lecs .med{font-size:min(28px,calc(38cqw / var(--k)))}.lecs b{font:700 min(26px,7.6cqw)/1.25 var(--con);white-space:nowrap}.lecs>svg{width:20px;height:28px}
+.gasto{margin:9px 0}.gasto b{white-space:nowrap;font:600 17px/1.3 Barlow,system-ui}.gasto i{display:block;height:12px;min-width:3px;margin-top:3px}.fichas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;font-weight:600;font-size:16px;line-height:1.25;overflow-wrap:anywhere}
+.visorn{position:relative;border-radius:10px;display:inline-flex}.visorn:focus-within{outline:3px solid #1C1F1E;outline-offset:3px}.agua .visorn:focus-within{outline-color:#fff}.visorn input{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;opacity:0;cursor:pointer}
+.fotos button{display:grid;justify-items:center;gap:4px;padding:12px}.fotos svg{width:30px;height:30px}.fecha{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--sf);border-radius:12px;padding:6px 6px 6px 14px;color:var(--fg);font-size:16px}.fecha input{width:auto;margin:0;border:0;background:none}
+.teclas{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.teclas button{margin:0;min-height:52px;padding:0;border:0;background:var(--sf);font:600 28px/1 var(--con);touch-action:manipulation}.teclas svg{width:30px;height:30px;display:block;margin:auto}
+.placa.lec{padding:24px 16px 20px;container-type:inline-size;display:grid;justify-items:center;gap:12px;font-weight:600}.lec .med{font-size:min(66px,calc(112cqw / var(--k)))}.lec.fija .med{font-size:min(84px,calc(124cqw / var(--k)))}.poner{color:inherit;margin:0;font:700 30px/1.05 var(--con)}.lec .deco svg{display:block;height:24px}.lec.agua .deco svg{height:64px}
+.cuanto{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:4px 16px;margin:16px 0 6px}.cuanto span{display:block;color:var(--mu);font-size:16px}.cuanto b{display:block;font:700 34px/1.05 var(--con)}.cuanto div:first-child b{font-size:58px}
+.prog{display:flex;justify-content:space-between;gap:12px;font-size:15px;margin-top:6px}.prog span{color:var(--mu)}
+.barra{height:8px;background:var(--li);margin:8px 0 12px;overflow:hidden}.barra i{display:block;height:100%;background:var(--c)}
+#visor{position:sticky;top:0;z-index:2;background:var(--bg);margin:0 -16px 12px;border-block:1px solid var(--li)}#visor canvas{display:block;width:100%;height:clamp(190px,34vh,320px)}
+.mini{display:block;margin:12px auto;padding:0;overflow:hidden;background:#fff;color:#12263F}.mini canvas{display:block;width:100%}.mini span{display:block;padding:8px;font-size:15px}
+.preg{font:700 24px/1.15 var(--con);margin:8px 0}
+.dato{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:48px;padding:8px 12px;margin:0 0 6px;border:1px solid var(--li);border-radius:12px;font-weight:500;text-align:left}
+.dato span{color:var(--mu);font-size:15px;flex:none;max-width:60%}.dato b{text-align:right;min-width:0;overflow-wrap:anywhere}.dato.visto b::after{content:' ✓';color:var(--ok)}.dato[aria-pressed=true]{border:2px solid #E4572E;padding:7px 11px}
+.completa{width:100vw;max-width:none;height:100vh;height:100dvh;max-height:none;margin:0;border-radius:0;padding:0;overflow:auto;background:#555}.completa button{position:sticky;top:8px;left:8px;z-index:1;width:auto;margin:8px}.completa canvas{display:block;width:250%;margin-bottom:8px}
+.ok{font-weight:600}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.pasos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;list-style:none;padding:0;margin:12px 0;text-align:center;font-size:14px;line-height:1.25}
+.pasos li{background:var(--sf);border:1px solid var(--li);border-radius:14px;padding:10px 4px;color:var(--mu)}.pasos b{display:block;font:700 22px/1.1 var(--con)}.pasos small{display:block;font-size:13px;margin-top:3px}
+.pasos .ahora{background:var(--c);color:var(--cf);border-color:transparent;font-weight:600}.pasos .hecho b{color:var(--ok)}
+#aviso{position:fixed;left:16px;right:16px;bottom:24px;background:var(--fg);color:var(--bg);padding:14px;border-radius:14px;text-align:center;max-width:528px;margin:auto}
+/* Pantalla de carga: mismo azul del icono, para que se vea fundido. Se va sola, aunque algo falle al abrir. */
+#carga{position:fixed;inset:0;z-index:50;background:#1F7FB9;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;animation:fuera .4s 1.5s forwards}
+#carga img{width:min(72vw,46vh);height:auto;aspect-ratio:1;display:block}#carga b{font:700 46px/1 var(--con)}#carga small{position:absolute;left:0;right:0;bottom:calc(28px + env(safe-area-inset-bottom));font-size:18px;font-weight:600}
+@keyframes fuera{to{opacity:0;visibility:hidden}}
+</style></head><body>
+<div id="carga"><img src="icon-512.png" alt=""><b></b><small></small></div>
+<main id="app"></main><div id="aviso" role="status" hidden></div>
+<script src="calc.js"></script>
+<script src="boleta.js"></script>
+<script src="foto.js"></script>
+<script src="visor.js"></script>
+<script>
+(function(){
+'use strict';
+var APP_NAME=document.title,APP_VERSION='0.41',CLAVE='mi-lectura.v1',LIB=new URL('.',document.baseURI).href;
+(function(){var c=document.getElementById('carga');c.querySelector('b').textContent=APP_NAME;c.querySelector('small').textContent='Versión '+APP_VERSION;c.addEventListener('animationend',function(){c.remove();exigirRespaldo()})})();
+var app=document.getElementById('app'),S=cargar(),vista={v:'inicio'},limpiarFoto=null;
+var TIPO={luz:{n:'Luz',u:'kWh'},agua:{n:'Agua',u:'m³'}};
+function cargar(){try{var d=JSON.parse(localStorage.getItem(CLAVE));if(valido(d))return d}catch(e){}return {casas:[]}}
+function valido(d){return !!d&&Array.isArray(d.casas)&&d.casas.every(function(c){return c&&typeof c.id==='string'&&typeof c.nombre==='string'&&c.luz&&c.agua&&Array.isArray(c.luz.hist)&&Array.isArray(c.agua.hist)})}
+/* Dentro de Claude los datos van a la base privada de la persona; en una web normal, al celular. */
+var nube=null,escribiendo=false,falta=false;
+function subir(){if(escribiendo){falta=true;return}escribiendo=true;falta=false;
+  nube.set(JSON.parse(JSON.stringify(S))).catch(function(){avisar('No se pudo guardar. Revisa tu internet y repite el último cambio.')}).then(function(){escribiendo=false;if(falta)subir()})}
+function plazo(p){return Promise.race([p,new Promise(function(_,mal){setTimeout(function(){mal(new Error('plazo'))},15000)})])}
+function partir(){
+  if(!(window.claude&&window.claude.use))return pintar();
+  app.innerHTML='<h1>'+esc(APP_NAME)+'</h1><p class="nota">Cargando tus datos…</p>';
+  plazo(Promise.all([claude.use('db'),claude.use('user')]).then(function(r){if(!r[0]||!r[1])throw 0;return r[1].id().then(function(id){var d=r[0].doc('data/users/'+id+'/mi-lectura');
+    return d.get().then(function(q){if(!q.exists&&q.metadata&&q.metadata.fromCache)throw 0;return [d,q]})})})).then(function(r){
+    var v=r[1].exists?JSON.parse(JSON.stringify(r[1].data())):{casas:[]};if(!valido(v))throw 0;S=v;nube=r[0];memoria=true;pintar()
+  }).catch(function(){app.innerHTML='<h1>'+esc(APP_NAME)+'</h1><p class="mal">No pude cargar tus datos.</p><button class="pri" id="re">Reintentar</button>';click('re',partir)})}
+function guardar(){if(nube){subir();return true}if(!memoria)return false;try{localStorage.setItem(CLAVE,JSON.stringify(S));return true}catch(e){avisar('No se pudo guardar en este celular. Haz una copia de seguridad.');return false}}
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';'})}
+function N(v,d){return v==null?'—':v.toLocaleString('es-CL',{maximumFractionDigits:d==null?2:d})}
+function P(v){return v==null?'—':(v<0?'−':'')+'$'+N(Math.abs(Math.round(v)),0)}
+function sg(v,f){return (v>0?'+':v<0?'−':'')+f(Math.abs(v))}
+function red(v){return Math.round(v*1000)/1000}
+/* Formato chileno: 1.250 = mil doscientos cincuenta; 12,5 = doce y medio. */
+function num(s){s=String(s||'').replace(/[\s$]/g,'');if(!s)return null;
+  s=s.indexOf(',')>=0?s.replace(/\./g,'').replace(',','.'):/^-?\d{1,3}(\.\d{3})+$/.test(s)?s.replace(/\./g,''):s;
+  return /^-?\d+(\.\d+)?$/.test(s)?+s:null}
+function hoy(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
+function F(f){return f?f.split('-').reverse().join('-'):'—'}
+function dias(a,b){return Math.round((new Date(b+'T12:00')-new Date(a+'T12:00'))/864e5)}
+var ta;function avisar(t){var a=$('aviso');a.textContent=t;a.hidden=false;clearTimeout(ta);ta=setTimeout(function(){a.hidden=true},4500)}
+function dl(f){return '<dl>'+f.filter(Boolean).map(function(x){return '<div><dt>'+esc(x[0])+'</dt><dd>'+esc(x[1])+'</dd></div>'}).join('')+'</dl>'}
+function casa(){return S.casas.find(function(c){return c.id===vista.c})}
+function serv(){return casa()[vista.s]}
+
+/* Ventana propia: las del navegador (prompt y confirm) se bloquean en algunas vistas previas.
+   Con valor pide un texto; sin valor pregunta sí o no. Al cancelar devuelve null. */
+var dlg=null;
+function pedir(t,valor){return new Promise(function(ok){
+  var d=document.createElement('dialog'),txt=valor!=null,res=null;dlg=d;
+  d.innerHTML=(txt?'<label>'+esc(t)+'<input id="pt" autocomplete="off" value="'+esc(valor)+'"></label>':'<p>'+esc(t)+'</p>')+'<div class="dos"><button id="pn">Cancelar</button><button class="pri" id="ps">'+(txt?'Guardar':'Sí, continuar')+'</button></div>';
+  document.body.appendChild(d);
+  d.onclose=function(){d.remove();if(dlg===d)dlg=null;ok(res)};
+  $('pn').onclick=function(){d.close()};$('ps').onclick=function(){res=txt?$('pt').value.trim():true;d.close()};
+  if(txt)$('pt').onkeydown=function(e){if(e.key==='Enter')$('ps').click()};
+  d.showModal();if(txt)$('pt').select()})}
+/* Borrar pide dos confirmaciones. En la segunda los botones cambian de lugar, para no aceptar por inercia. */
+async function confirmarBorrado(t,que){
+  if(!await pedir(t))return false;
+  return new Promise(function(ok){var d=document.createElement('dialog'),res=false;dlg=d;d.className='alerta';d.setAttribute('role','alertdialog');
+    d.innerHTML='<div class="franja"></div><div class="cu">'+TARRO+'<h2>¡Último aviso!</h2><p>Vas a borrar para siempre:</p><p class="que">'+esc(que)+'</p><button id="an">No, conservar</button><button id="as">Sí, borrar para siempre</button></div><div class="franja"></div>';
+    document.body.appendChild(d);d.onclose=function(){d.remove();if(dlg===d)dlg=null;ok(res)};
+    $('an').onclick=function(){d.close()};$('as').onclick=function(){res=true;d.close()};
+    d.showModal();$('an').focus()})}
+var memoria=true;try{localStorage.setItem(CLAVE+'.p','1');localStorage.removeItem(CLAVE+'.p')}catch(e){memoria=false}
+
+/* ---- Navegación: el botón atrás del celular vuelve a la pantalla anterior ---- */
+var pila=[],conHist=true;
+try{history.scrollRestoration='manual';history.replaceState(vista,'')}catch(e){conHist=false}
+/* En el inicio no hay pantalla anterior: la ventana ocupa su propio lugar en el historial, para que atrás la cierre sin salir de la app. */
+var tapa=false;
+function tapar(){if(conHist)try{history.pushState({v:'inicio'},'');tapa=true}catch(e){conHist=false}}
+function destapar(){if(tapa){tapa=false;quieto=true;history.back()}}
+/* n = cuántas pantallas hay detrás; mantiene la lista propia al día con el historial. */
+function ir(v){pila.push(vista);v.n=pila.length;vista=v;if(conHist)try{history[tapa?'replaceState':'pushState'](v,'');tapa=false}catch(e){conHist=false}pintar()}
+/* Salir de la pantalla (guardar, cancelar o flecha): termina la revisión para que no retenga el retroceso. */
+var espera;
+function volver(){rev=null;
+  function solo(){vista=pila.pop()||{v:'inicio'};pintar()}
+  if(!conHist)return solo();
+  /* Si el historial no responde (según dónde se abra la app), se vuelve igual. */
+  clearTimeout(espera);espera=setTimeout(function(){conHist=false;solo()},900);history.back()}
+/* Atrás dentro de la misma pantalla: cierra la ventana abierta o vuelve al paso anterior de la revisión. */
+function atrasAqui(){
+  if(dlg){if(!dlg.fijo)dlg.close();return true}
+  if(vista.v==='boleta'&&rev&&rev.e>=0&&rev.atras){rev.atras();return true}
+  return false}
+/* La flecha de la revisión hace lo mismo que el botón del celular. */
+function atras(){if(!atrasAqui())volver()}
+var quieto=false;
+addEventListener('popstate',function(e){
+  clearTimeout(espera);
+  /* El historial ya retrocedió: se avanza de nuevo para seguir en la misma pantalla. */
+  if(quieto){quieto=false;return}
+  if(tapa){tapa=false;if(dlg)dlg.close();return}
+  if(atrasAqui()){quieto=true;history.forward();return}
+  vista=e.state||{v:'inicio'};pila.length=Math.min(pila.length,vista.n||0);pintar()});
+function pintar(){
+  if(dlg&&!dlg.fijo)dlg.close();
+  onscroll=null;if(vista.v!=='boleta')soltarHoja();
+  if(limpiarFoto){limpiarFoto();limpiarFoto=null}
+  if(vista.v!=='inicio'&&vista.v!=='datos'&&vista.v!=='avisos'&&vista.v!=='avi'&&!casa()||vista.v==='boleta'&&!vista.d||vista.v==='mod'&&!(serv().base&&serv().lect&&!serv().lect.fija)||vista.v==='comp'&&!serv().hist[vista.i]||vista.v==='borrar'&&!hayAlgo(serv()))vista={v:'inicio'};
+  app.className=vista.s||(vista.v==='inicio'||vista.v==='casa'?'llena':'');({datos:verDatos,avisos:verAvisos,avi:verAvi,inicio:inicio,casa:verCasa,serv:verServ,mod:verMod,comp:verComp,borrar:verBorrar,boleta:verBoleta})[vista.v]();scrollTo(0,0);
+  exigirRespaldo()}
+function cab(t,sub,mas){return '<div class="cab"><button class="volver" id="atras" aria-label="Volver"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h1>'+esc(t)+(sub?'<small>'+esc(sub)+'</small>':'')+'</h1>'+(mas||'')+'</div>'}
+function click(id,f){var e=$(id);if(e)e.onclick=f}
+
+/* ---- Inicio y casa ---- */
+/* Dibujos vectoriales: nítidos a cualquier tamaño. */
+var DIBUJO={
+casa:'<g transform="translate(5 5) scale(.45)"><defs><linearGradient id="cT" x2="0" y2="1"><stop offset="0" stop-color="#E5414A"/><stop offset="1" stop-color="#A8161F"/></linearGradient><linearGradient id="cP" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#D9D5C6"/></linearGradient><linearGradient id="cY" x2="0" y2="1"><stop offset="0" stop-color="#FFD95A"/><stop offset="1" stop-color="#E9AE12"/></linearGradient><linearGradient id="cB" x2="0" y2="1"><stop offset="0" stop-color="#3FA2DC"/><stop offset="1" stop-color="#14608F"/></linearGradient><linearGradient id="cN" x2="0" y2="1"><stop offset="0" stop-color="#4B5250"/><stop offset="1" stop-color="#1C1F1E"/></linearGradient></defs><path fill="url(#cP)" stroke="#1C1F1E" stroke-width="5" stroke-linejoin="round" d="M28 90 100 30l72 60v94H28z"/><path fill="#1C1F1E" d="M140 30h18v34h-18z"/><path fill="#3b413f" d="M136 26h26v8h-26z"/><path fill="url(#cN)" stroke="#1C1F1E" stroke-width="5" stroke-linejoin="round" d="M100 16 10 92l10 12L100 37l80 67 10-12z"/><path d="M30 168h140M30 152h20M150 152h20" stroke="#C4BFAE" stroke-width="2.5"/><path fill="url(#cT)" stroke="#1C1F1E" stroke-width="4" d="M84 184v-52a16 16 0 0 1 32 0v52z"/><circle cx="109" cy="154" r="2.6" fill="#FFD95A"/><path d="M92 134h16v14H92z" fill="#FFE9A3" stroke="#1C1F1E" stroke-width="2.5"/><rect x="82" y="66" width="36" height="32" rx="3" fill="#FFE9A3" stroke="#1C1F1E" stroke-width="4"/><path d="M100 66v32M82 82h36" stroke="#1C1F1E" stroke-width="3"/><path d="M56 112V92" stroke="#1C1F1E" stroke-width="4"/><circle cx="56" cy="130" r="21" fill="url(#cY)" stroke="#1C1F1E" stroke-width="4"/><g transform="translate(41 114) scale(0.31)"><path fill="#1C1F1E" d="M58 4 18 57h25l-9 40 48-57H54z"/><path fill="#fff" opacity=".45" d="M58 4 18 57h9L54 16z"/></g><path d="M144 150v34" stroke="#14608F" stroke-width="6"/><circle cx="144" cy="130" r="21" fill="url(#cB)" stroke="#1C1F1E" stroke-width="4"/><g transform="translate(128.5 113) scale(0.31)"><path fill="#fff" d="M50 4C50 4 19 41 19 64a31 31 0 0 0 62 0C81 41 50 4 50 4z"/><path fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".75" d="M31 65a19 19 0 0 0 12 18"/></g><path d="M18 184h164" stroke="#1C1F1E" stroke-width="7" stroke-linecap="round"/></g>',
+luz:'<path fill="#1C1F1E" d="M58 6 20 57h24l-8 38 44-54H53z"/>',
+agua:'<path fill="#fff" d="M50 6C50 6 20 41 20 63a30 30 0 0 0 60 0C80 41 50 6 50 6z"/>'};
+var DECO={luz:'<svg viewBox="0 0 220 26"><rect width="220" height="26" rx="5" fill="#0C0D0D"/><ellipse cx="110" cy="14" rx="102" ry="6" fill="#A9ADB0"/><ellipse cx="110" cy="12" rx="102" ry="5.5" fill="#F2F4F5"/><path fill="#D2202A" d="M128 7h18v10h-18z"/></svg>',
+agua:'<svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="38" fill="#fff" stroke="#0A4467" stroke-width="3"/>'+[0,1,2,3,4,5,6,7,8,9].map(function(i){return '<path d="M40 7v8" stroke="#12324A" stroke-width="2.5" transform="rotate('+i*36+' 40 40)"/>'}).join('')+'<path d="M40 14l5 30H35z" fill="#D2202A" transform="rotate(72 40 40)"/><circle cx="40" cy="40" r="5" fill="#12324A"/></svg>'};
+var TORN='<i></i><i></i><i></i><i></i>';
+function dibujo(k){return '<span class="ico" aria-hidden="true"><svg viewBox="5 5 90 90">'+DIBUJO[k]+'</svg></span>'}
+/* Lectura como la muestra el medidor: al menos cuatro números, y los decimales en rojo. */
+var sinGiro=false;
+function medidor(v,u,q,min){q=q||sinGiro;var t=String(red(v)).split('.'),e=t[0].padStart(min||4,'0'),d=t[1]||'';
+  function tam(c,k){return '<i class="'+k+'"><s>'+[7,8,9,10].map(function(n){return '<span>'+(+c+n)%10+'</span>'}).join('')+'</s></i>'}
+  return '<span class="med'+(q?' quieto':'')+'" role="img" aria-label="'+N(v,3)+' '+u+'" style="--k:'+(e.length+d.length+1)+'">'+e.split('').map(function(c){return tam(c,'')}).join('')+(d&&u==='%'?'<u class="coma">,</u>':'')+d.split('').map(function(c){return tam(c,u==='%'?'':'dec')}).join('')+(u?'<u>'+u+'</u>':'')+'</span>'}
+function dia(f){return +f.slice(8)+' de '+['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'][+f.slice(5,7)-1]}
+/* Lo que se paga según la lectura que se coloca. */
+function aPagar(x){return !x.lect?null:!conMod(x.lect)?x.lect.pago:pago(x.base,consumo(x,x.lect.mod))}
+function estado(x){var p=aPagar(x);return !x.base?'Falta la boleta':!x.lect?'Falta la lectura':p==null?'Lectura lista':P(p)}
+/* La lectura que se coloca: la modificada, salvo que se elija la de terreno. */
+function conMod(l){return l.mod!=null&&l.usa!=='real'}
+function lectura(x){return x.lect?(conMod(x.lect)?x.lect.mod:x.lect.real):x.base?x.base.act:null}
+/* Las boletas traen la dirección en mayúsculas: solo se muestra más legible, el dato no cambia. */
+function suave(t){return t&&t===t.toUpperCase()?t.toLowerCase().replace(/(^|[\s,.])([a-záéíóúñ])/g,function(_,a,b){return a+b.toUpperCase()}):t}
+/* Dirección en el inicio: no repite el nombre de la casa, y la comuna aparece solo si se activa en Mis datos. */
+function dirInicio(c){
+  function igual(t){return t.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g,'')}
+  var t=(c.dir||'').trim(),m=/^(.+),\s*([^,\d]+)$/.exec(t),calle=m?m[1].trim():t,com=m?m[2].trim():'',n=igual(c.nombre);
+  if(n===igual(calle)||n===igual(t))calle='';if(!S.comuna||n===igual(t))com='';
+  return suave([calle,com].filter(Boolean).join(', '))}
+function caraCasa(c){var di=dirInicio(c);
+  var px=['luz','agua'].filter(function(k){return c[k].base&&!c[k].lect&&c[k].base.prox}).sort(function(a,b){return c[a].base.prox<c[b].base.prox?-1:1})[0];
+  return '<span class="cont" style="--n:'+Math.max(4,c.nombre.length)+'">'+TORN+'<span class="enc">'+dibujo('casa')+'<span><span class="nom">'+esc(c.nombre)+'</span>'+(di?'<span class="dir">'+esc(di)+'</span>':'')+'</span></span><span class="usos">'+
+    ['luz','agua'].map(function(k){var v=lectura(c[k]);return '<span class="uso"><span><span>'+TIPO[k].n+'</span><b>'+estado(c[k])+'</b></span>'+(v==null?'':medidor(v,TIPO[k].u))+'</span>'}).join('')+'</span>'+(px?'<span class="prox">Lee '+(px==='luz'?'la luz':'el agua')+' cerca del '+dia(c[px].base.prox)+'</span>':'')+'</span>'}
+function inicio(){
+  /* Agregar casa y Mis datos van arriba en la primera placa, sobre su mismo fondo. */
+  var n=S.casas.length,pie='<div class="pie"><button id="mas" aria-label="Agregar casa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16" stroke-width="2.6"/></svg></button><button id="datos" aria-label="Mis datos"><svg viewBox="0 0 24 24" aria-hidden="true"><path stroke-width="2" d="M10.1 4.9L10.4 1.7L13.6 1.7L13.9 4.9L15.7 5.6L18.1 3.6L20.4 5.9L18.4 8.3L19.1 10.1L22.3 10.4L22.3 13.6L19.1 13.9L18.4 15.7L20.4 18.1L18.1 20.4L15.7 18.4L13.9 19.1L13.6 22.3L10.4 22.3L10.1 19.1L8.3 18.4L5.9 20.4L3.6 18.1L5.6 15.7L4.9 13.9L1.7 13.6L1.7 10.4L4.9 10.1L5.6 8.3L3.6 5.9L5.9 3.6L8.3 5.6z"/><circle cx="12" cy="12" r="3.2" stroke-width="2"/></svg></button></div>';
+  app.innerHTML=(memoria?'':'<p class="mal">Aquí no se guardan los datos: es una vista previa. Abre el archivo en Chrome.</p>')+
+    (n?'<div class="reparte" style="grid-template-rows:44px repeat('+n+',minmax(140px,1fr))">':'')+S.casas.map(function(c,i){var t='<button class="casa placa" data-i="'+i+'">'+caraCasa(c)+'</button>';return i?t:'<div class="ult placa">'+TORN+pie+t+'</div>'}).join('')+(S.casas.length?'</div>':'')+
+    (S.casas.length?'':
+    '<button class="pri" id="mas">Agregar casa</button><button id="datos">Mis datos</button>');
+  click('datos',function(){ir({v:'datos'})});
+  app.querySelectorAll('.casa').forEach(function(b){b.onclick=function(){ir({v:'casa',c:S.casas[+b.dataset.i].id})}});
+  click('mas',async function(){tapar();var n=await pedir('Nombre de la casa','Casa '+(S.casas.length+1));if(!n)return destapar();
+    var c={id:Date.now().toString(36),nombre:n,luz:{hist:[]},agua:{hist:[]}};S.casas.push(c);guardar();ir({v:'casa',c:c.id})});
+}
+
+/* ---- Mis datos: copia de seguridad ---- */
+function cuenta(d){return d.casas.map(function(c){var n=c.luz.hist.length+c.agua.hist.length,l=['luz','agua'].filter(function(k){return c[k].base}).map(function(k){return TIPO[k].n.toLowerCase()});
+  return '<li><b>'+esc(c.nombre)+'</b>: '+(l.length?l.join(' y '):'sin boletas')+(n?', '+n+(n===1?' mes comparado':' meses comparados'):'')+'</li>'}).join('')}
+/* Devuelve null si la copia se guardó, o el motivo si no. */
+async function hacerCopia(){var nom='mi-lectura-copia-'+hoy()+'.txt',t=JSON.stringify({app:'mi-lectura',formato:1,version:APP_VERSION,fecha:hoy(),datos:S},null,1);
+  if(nube){try{var w=await plazo(claude.use('downloads'));if(!w)throw {code:'no'};await w.save({filename:nom,data:new Blob([t],{type:'text/plain'})})}
+    catch(e){return 'La copia no se guardó. '+(e&&e.code==='declined'?'Hay que aceptar la descarga cuando Claude pregunta.':e&&e.code==='host_unavailable'?'Esta app de Claude no permite guardar archivos. Abre el enlace de Mi Lectura en Chrome y hazla desde ahí.':e&&e.code==='rate_limited'?'Espera un momento y vuelve a intentarlo.':'Inténtalo de nuevo, o abre el enlace en Chrome.')}
+  }else{var u=URL.createObjectURL(new Blob([t],{type:'text/plain'})),l=document.createElement('a');l.href=u;l.download=nom;l.click();setTimeout(function(){URL.revokeObjectURL(u)},9e3)}
+  S.copia=hoy();guardar();return null}
+/* Con cada boleta nueva el respaldo es obligatorio: S.debe queda guardado hasta hacerlo, y se vuelve a pedir al abrir la app. */
+var ofrecer=null,saltado=false;
+function exigirRespaldo(){
+  if(!S.debe||saltado||dlg||!S.casas.length||$('carga')||vista.v!=='serv'&&vista.v!=='inicio')return;
+  var m=ofrecer||{t:'Te falta un respaldo'},q=document.createElement('dialog'),fin=false,veces=0;ofrecer=null;dlg=q;q.fijo=true;
+  /* No se cierra con atrás ni con Escape: solo con sus botones. */
+  q.oncancel=function(e){e.preventDefault()};
+  q.onclose=function(){if(!fin&&q.isConnected)return q.showModal();q.remove();if(dlg===q)dlg=null};
+  function salir(){fin=true;q.close()}
+  function saltar(id){return '<button id="'+id+'">Seguir sin respaldo</button><p class="nota">Te lo volveré a pedir cuando abras la app.</p>'}
+  function pedirlo(e){
+    q.innerHTML='<h2>'+(m.t==='Te falta un respaldo'?'':'✓ ')+esc(m.t)+'</h2>'+(m.x?'<p class="mal">'+esc(m.x)+'</p>':'')+'<p>Guarda un respaldo de tus datos para continuar.</p><p class="nota">Última copia: '+(S.copia?F(S.copia):'ninguna')+'</p>'+(e?'<p class="mal" id="eresp" role="alert">'+esc(e)+'</p>':'')+'<button class="pri" id="resp">Guardar respaldo</button>'+(e?saltar('sinr'):'');
+    $('resp').onclick=hacer;click('sinr',function(){saltado=true;salir()})}
+  async function hacer(){this.disabled=true;veces++;var e=await hacerCopia();if(!q.isConnected)return;if(e)pedirlo(e);else preguntar()}
+  /* El navegador no avisa si la descarga terminó: se confirma mirando. */
+  function preguntar(){
+    q.innerHTML='<h2>¿Ya lo ves en Descargas?</h2><p>Busca el archivo <b style="overflow-wrap:anywhere">mi-lectura-copia-'+hoy()+'</b></p><button class="pri" id="rsi">Sí, ya lo tengo</button><button id="rno">Guardar de nuevo</button>'+(veces>1?saltar('sinr'):'');
+    $('rsi').onclick=function(){delete S.debe;guardar();salir();avisar('Respaldo listo')};$('rno').onclick=hacer;click('sinr',function(){saltado=true;salir()})}
+  document.body.appendChild(q);pedirlo();q.showModal()}
+/* ---- Avisos: cada servicio con sus días, horas y repetición. agenda() da la lista completa; la app instalada la programa en el celular. ---- */
+function limpiaAvisos(a){var o={},n=0;['luz','agua'].forEach(function(k){var x=a&&a[k];if(!x||!Array.isArray(x.horas))return;
+    var h=x.horas.filter(function(t,i,l){return typeof t==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(t)&&l.indexOf(t)===i}).sort().slice(0,8),d=Math.round(+x.dias);if(!h.length||!(d>=1&&d<=25))return;
+    o[k]={on:x.on!==false,dias:d,horas:h,uno:x.uno===true};n++});return n?o:null}
+function avisosDe(k){return S.avisos&&S.avisos[k]||{on:true,dias:7,horas:['09:00','15:00','20:00'],uno:false}}
+function ponerAvisos(k,c){var a=Object.assign({},S.avisos);a[k]=Object.assign({},avisosDe(k),c);S.avisos=a;guardar()}
+function masDias(f,n){var d=new Date(f+'T12:00');d.setDate(d.getDate()+n);return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
+function enDias(n){return n===1?'1 día':n+' días'}
+/* Sin lectura en terreno y con fecha de próxima lectura: un aviso por hora, desde los días pedidos hasta el día antes. */
+function agenda(ahora){ahora=ahora||new Date();var l=[];S.casas.forEach(function(c){['luz','agua'].forEach(function(k){var x=c[k],a=avisosDe(k);if(!a.on||!x.base||!x.base.prox||x.lect)return;
+    for(var n=a.dias;n>=(a.uno?a.dias:1);n--)a.horas.forEach(function(h){var t=new Date(masDias(x.base.prox,-n)+'T'+h+':00');
+      if(t>ahora)l.push({casa:c.id,s:k,cuando:t,titulo:'Toma la lectura '+(k==='luz'?'de la luz':'del agua'),texto:(S.casas.length>1?c.nombre+': la':'La')+' compañía pasa cerca del '+dia(x.base.prox)+'. '+(n===1?'Falta 1 día.':'Faltan '+n+' días.')})})})});
+  return l.sort(function(a,b){return a.cuando-b.cuando})}
+/* Explica casa por casa qué va a pasar, para no tener que calcularlo. */
+function cuandoAvisa(k){var a=avisosDe(k),v=S.casas.length>1;return S.casas.map(function(c){var x=c[k],b=x.base,t;
+    if(!b)t='Falta cargar la boleta.';else if(!b.prox)t='La boleta no tiene fecha de próxima lectura. Agrégala en "Corregir estos datos".';
+    else{var d=masDias(b.prox,-a.dias),h=masDias(b.prox,-1);t='Lectura de la compañía: '+dia(b.prox)+'. '+(x.lect?'Ya tomaste la lectura: no avisa.':!agenda().some(function(z){return z.casa===c.id&&z.s===k})?'Ya no quedan avisos para esa fecha.':a.uno||a.dias===1?'Avisa el '+dia(d)+'.':'Avisa desde el '+dia(d)+' hasta el '+dia(h)+'.')}
+    return '<p>'+(v?'<b>'+esc(c.nombre)+'.</b> ':'')+esc(t)+'</p>'}).join('')||'<p>Todavía no hay casas.</p>'}
+function verAvisos(){
+  app.innerHTML=cab('Avisos')+'<p class="nota">Aquí dejas lista la configuración. Los avisos llegarán con la app instalada en tu celular (APK), no dentro de Claude.</p>'+['luz','agua'].map(function(k){var a=avisosDe(k),n=TIPO[k].n;
+    return '<section class="avs '+k+'"><div class="fi"><h2>'+n+'</h2><label class="sw"><input type="checkbox" role="switch" data-sw="'+k+'" aria-label="Avisos de '+n+'"'+(a.on?' checked':'')+'><i></i></label></div>'+(a.on?'<p><b>'+enDias(a.dias)+' antes</b>, '+(a.uno?'solo ese día':'todos los días')+'</p><div class="hrs">'+a.horas.map(function(h){return '<span>'+h+'</span>'}).join('')+'</div>'+cuandoAvisa(k):'<p>Avisos apagados.</p>')+'<button data-av="'+k+'" aria-label="Cambiar los avisos de '+n+'">Cambiar</button></section>'}).join('')+'<button id="cop">Copiar lo de Luz en Agua</button>';
+  click('atras',volver);
+  app.querySelectorAll('[data-sw]').forEach(function(e){e.onchange=function(){var y=scrollY;ponerAvisos(e.dataset.sw,{on:e.checked});verAvisos();scrollTo(0,y)}});
+  app.querySelectorAll('[data-av]').forEach(function(e){e.onclick=function(){ir({v:'avi',s:e.dataset.av})}});
+  click('cop',function(){ponerAvisos('agua',JSON.parse(JSON.stringify(avisosDe('luz'))));verAvisos();avisar('Agua quedó igual que Luz.')})}
+function parte(h){h=+h.slice(0,2);return h<6?'de la madrugada':h<12?'de la mañana':h===12?'del mediodía':h<20?'de la tarde':'de la noche'}
+function verAvi(){var k=vista.s,a=avisosDe(k);
+  function cambia(c,foco){var y=scrollY;ponerAvisos(k,c);verAvi();scrollTo(0,y);var e=foco&&$(foco);if(e)e.focus({preventScroll:true})}
+  app.innerHTML=cab('Avisos de '+TIPO[k].n)+'<section class="avs '+k+'">'+cuandoAvisa(k)+'</section>'+
+    '<div class="t"><h2>¿Cuántos días antes?</h2><div class="nd"><button id="dm" aria-label="Un día menos"'+(a.dias<=1?' disabled':'')+'>−</button><div aria-live="polite"><b>'+a.dias+'</b>'+(a.dias===1?'día':'días')+' antes</div><button id="dp" aria-label="Un día más"'+(a.dias>=25?' disabled':'')+'>+</button></div><div class="nr">'+[3,5,7,10].map(function(n){return '<button id="d'+n+'" data-d="'+n+'" aria-pressed="'+(a.dias===n)+'">'+n+'</button>'}).join('')+'</div></div>'+
+    '<div class="t"><h2>¿A qué horas?</h2>'+a.horas.map(function(h){return '<div class="fi h"><span><b>'+h+'</b>'+parte(h)+'</span>'+(a.horas.length>1?'<button class="x" data-q="'+h+'" aria-label="Quitar las '+h+'">✕</button>':'')+'</div>'}).join('')+(a.horas.length<8?'<button id="mash">+ Agregar otra hora</button>':'')+'</div>'+
+    '<div class="t"><h2 id="hc">¿Hasta cuándo?</h2><div role="radiogroup" aria-labelledby="hc"><button class="el" id="tod" role="radio" aria-checked="'+!a.uno+'"><i></i><span>Todos los días<small>Hasta que tomes la lectura</small></span></button><button class="el" id="uno" role="radio" aria-checked="'+a.uno+'"><i></i><span>Solo ese día<small>'+enDias(a.dias)+' antes, y nada más</small></span></button></div></div>'+(a.on?'':'<p class="mal">Los avisos de '+TIPO[k].n+' están apagados.</p>')+'<button class="pri" id="lis">Listo</button>';
+  click('atras',volver);click('lis',volver);
+  click('dm',function(){cambia({dias:a.dias-1},'dm')});click('dp',function(){cambia({dias:a.dias+1},'dp')});
+  app.querySelectorAll('[data-d]').forEach(function(e){e.onclick=function(){cambia({dias:+e.dataset.d},e.id)}});
+  app.querySelectorAll('[data-q]').forEach(function(e){e.onclick=function(){cambia({horas:a.horas.filter(function(h){return h!==e.dataset.q})})}});
+  click('tod',function(){cambia({uno:false},'tod')});click('uno',function(){cambia({uno:true},'uno')});
+  click('mash',async function(){var h=await pedirHora(a.horas);if(h)cambia({horas:a.horas.concat(h).sort()})})}
+function pedirHora(ya){return new Promise(function(ok){var d=document.createElement('dialog'),h=10,m=0,res=null;dlg=d;
+  d.innerHTML='<h2>Agregar hora</h2><div class="hh"><div><button id="hp" aria-label="Una hora más">+</button><b id="hv"></b><button id="hm" aria-label="Una hora menos">−</button></div><strong>:</strong><div><button id="mp" aria-label="Cinco minutos más">+</button><b id="mv"></b><button id="mm" aria-label="Cinco minutos menos">−</button></div></div><p style="text-align:center" id="hd" aria-live="polite"></p><button class="pri" id="hg">Guardar hora</button><button id="hx">Cancelar</button>';
+  document.body.appendChild(d);d.onclose=function(){d.remove();if(dlg===d)dlg=null;ok(res)};
+  function t(){return ('0'+h).slice(-2)+':'+('0'+m).slice(-2)}
+  function ver(){var r=ya.indexOf(t())>=0;$('hv').textContent=t().slice(0,2);$('mv').textContent=t().slice(3);$('hd').textContent=r?'Esa hora ya está.':'A las '+t()+' '+parte(t());$('hg').disabled=r}
+  $('hp').onclick=function(){h=(h+1)%24;ver()};$('hm').onclick=function(){h=(h+23)%24;ver()};$('mp').onclick=function(){m=(m+5)%60;ver()};$('mm').onclick=function(){m=(m+55)%60;ver()};
+  $('hg').onclick=function(){res=t();d.close()};$('hx').onclick=function(){d.close()};ver();d.showModal()})}
+function verDatos(){
+  app.innerHTML=cab('Mis datos')+'<div class="t"><h2>Guardado automático</h2><p class="'+(nube||memoria?'ok':'mal')+'">'+(nube?'✓ Todo lo que ingresas queda guardado en tu cuenta de Claude. Solo tú lo ves.':memoria?'✓ Todo lo que ingresas queda guardado en este celular.':'Aquí no se guardan los datos.')+'</p>'+(S.casas.length?'<ul>'+cuenta(S)+'</ul>':'<p class="nota">Todavía no hay casas.</p>')+'</div>'+
+    '<div class="t"><h2>Avisos</h2><p class="nota">Recordatorios para tomar la lectura antes de que pase la compañía.</p><button id="avisos">Configurar avisos</button></div><div class="t"><h2>Copia de seguridad</h2><p class="nota">Es un archivo con tus casas, boletas y lecturas. No tiene clave: quien lo abra podrá ver tus datos.</p><p>Última copia: <b id="ult">'+(S.copia?F(S.copia):'ninguna')+'</b></p>'+
+    '<button class="pri" id="copia"'+(S.casas.length?'':' disabled')+'>Guardar copia</button><button id="traer">Recuperar una copia</button><input type="file" id="arch" hidden><p class="mal" id="ecopia" role="alert"></p></div><div class="t"><h2>Pantalla de inicio</h2><label class="casilla"><input type="checkbox" id="comuna"'+(S.comuna?' checked':'')+'>Mostrar la comuna de cada casa</label></div>';
+  click('avisos',function(){ir({v:'avisos'})});click('atras',volver);click('traer',function(){$('arch').click()});$('comuna').onchange=function(){if(this.checked)S.comuna=true;else delete S.comuna;guardar()};
+  click('copia',async function(){var b=this;b.disabled=true;$('ecopia').textContent='';var e=await hacerCopia();b.disabled=false;if(!$('ecopia'))return;
+    if(e)$('ecopia').textContent=e;else{if(S.debe){delete S.debe;guardar()}$('ult').textContent=F(S.copia);avisar('Copia guardada en Descargas')}});
+  $('arch').onchange=function(){var f=this.files[0];this.value='';if(!f)return;$('ecopia').textContent='';
+    (f.size>5e6?Promise.reject():f.text()).then(function(t){var c=JSON.parse(t.replace(/^\uFEFF/,'')),d=c.app==='mi-lectura'?c.datos:c;if(c.app&&c.app!=='mi-lectura'||!valido(d))throw 0;if(c.formato>1)throw {aviso:'Esta copia es de una versión más nueva de la app.'};recuperar(limpia(d),/^\d{4}-\d\d-\d\d$/.test(c.fecha)?c.fecha:null)})
+     .catch(function(e){if($('ecopia'))$('ecopia').textContent=e&&e.aviso||'Ese archivo está dañado o no es una copia de Mi Lectura.'})};
+}
+/* El archivo viene de afuera: se arma de nuevo solo con lo que se reconoce. */
+function limpia(d){
+  function nu(o,ks,x){ks.forEach(function(k){if(typeof x[k]==='number'&&isFinite(x[k]))o[k]=x[k];else if(x[k]===null)o[k]=null})}
+  function fe(o,ks,x){ks.forEach(function(k){if(/^\d{4}-\d\d-\d\d$/.test(x[k]))o[k]=x[k];else if(x[k]===null)o[k]=null})}
+  function tx(o,ks,x){ks.forEach(function(k){if(typeof x[k]==='string')o[k]=x[k].slice(0,300)})}
+  function bol(x){if(!x||typeof x.act!=='number')return null;var o={};nu(o,['ant','act','cons','total','fijo','unit'],x);fe(o,['fAnt','fAct','prox'],x);tx(o,['aviso'],x);return o}
+  function lec(x){if(!x||typeof x.real!=='number'||typeof x.cons!=='number')return null;var o={};nu(o,['real','mod','cons','pago','unit'],x);if(x.usa==='real')o.usa='real';fe(o,['fecha'],x);if(x.fija)fe(o,['fija'],x);if(!o.fecha)o.fecha=hoy();return o}
+  function ser(x){var o={hist:[]},b=bol(x.base),l=lec(x.lect);tx(o,['cliente','nombre','dir','medidor'],x);nu(o,['cte'],x);if(b)o.base=b;if(b&&l)o.lect=l;
+    x.hist.forEach(function(h){var q=h&&bol(h.bol),w=h&&lec(h.lect);if(q&&w){var z={lect:w,bol:q},y=bol(h.ant);if(y)z.ant=y;fe(z,['fecha'],h);o.hist.push(z)}});return o}
+  var ids={},sal={casas:d.casas.filter(function(c){return ids[c.id]?false:ids[c.id]=true}).map(function(c){var o={id:c.id.slice(0,40),nombre:c.nombre.slice(0,60),luz:ser(c.luz),agua:ser(c.agua)};tx(o,['dir'],c);return o})};if(d.comuna===true)sal.comuna=true;var av=limpiaAvisos(d.avisos);if(av)sal.avisos=av;return sal}
+/* Agrega casas y servicios que faltan, sin tocar lo que ya existe; o reemplaza todo. */
+function recuperar(d,fecha){
+  var n=JSON.parse(JSON.stringify(S)),mas=0;if(!n.casas.length&&d.comuna)n.comuna=true;if(!n.avisos&&d.avisos)n.avisos=d.avisos;
+  d.casas.forEach(function(c){var y=n.casas.find(function(x){return x.id===c.id});if(!y){n.casas.push(c);mas++;return}
+    ['luz','agua'].forEach(function(k){if(!y[k].base&&c[k].base){y[k]=c[k];mas++}})});
+  var q=document.createElement('dialog');dlg=q;
+  q.innerHTML='<h2>Recuperar copia</h2><p>'+(fecha?'Copia del '+F(fecha)+'. ':'')+'Trae:</p><ul>'+(cuenta(d)||'<li>Ninguna casa</li>')+'</ul><button class="pri" id="sumar"'+(mas?'':' disabled')+'>Agregar lo que falta</button><p class="nota">'+(mas?'Lo que ya tienes no cambia.':'No falta nada: ya tienes todo lo de esta copia.')+'</p><button id="reem">Reemplazar todo</button><p class="nota">Se borra lo que tienes ahora y queda solo lo de la copia.</p><button id="nada">Cancelar</button>';
+  document.body.appendChild(q);q.onclose=function(){q.remove();if(dlg===q)dlg=null};
+  function usar(v){v.copia=S.copia||fecha||null;S=v;guardar();pintar();avisar('Copia recuperada')}
+  $('nada').onclick=function(){q.close()};$('sumar').onclick=function(){q.close();usar(n)};
+  $('reem').onclick=async function(){q.close();if(!S.casas.length||await pedir('¿Reemplazar todo lo que tienes ahora por la copia? No se puede deshacer.'))usar(d)};
+  q.showModal()}
+function verCasa(){var c=casa();
+  function b(s){var x=c[s],v=lectura(x),p=aPagar(x);return '<button class="placa servicio '+s+'" id="'+s+'"><span class="cont">'+TORN+'<span class="enc">'+dibujo(s)+'<span class="nom">'+TIPO[s].n+'</span></span>'+(v==null?'':medidor(v,TIPO[s].u))+'<span class="deco" aria-hidden="true">'+DECO[s]+'</span><span class="est">'+(p==null?'':'Pago estimado ')+estado(x)+'</span></span></button>'}
+  app.innerHTML=cab(c.nombre,'','<button id="menu" aria-label="Opciones de la casa"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2.3"/><circle cx="12" cy="12" r="2.3"/><circle cx="19" cy="12" r="2.3"/></svg></button>')+'<div class="reparte">'+b('luz')+b('agua')+'</div>';
+  click('menu',function(){var q=document.createElement('dialog');dlg=q;q.innerHTML='<h2>'+esc(c.nombre)+'</h2><button id="ren">Cambiar nombre</button><button id="del">Eliminar casa</button><button id="cerrar">Cancelar</button>';
+    document.body.appendChild(q);q.onclose=function(){q.remove();if(dlg===q)dlg=null};click('cerrar',function(){q.close()});
+    click('ren',async function(){q.close();var n=await pedir('Nombre de la casa',c.nombre);if(n){c.nombre=n;guardar();pintar()}});
+    click('del',async function(){q.close();if(await confirmarBorrado('¿Eliminar "'+c.nombre+'" con todas sus lecturas? No se puede deshacer.','La casa "'+c.nombre+'", con su Luz y su Agua')){S.casas.splice(S.casas.indexOf(c),1);guardar();volver()}});
+    q.showModal()});
+  click('atras',volver);click('luz',function(){ir({v:'serv',c:c.id,s:'luz'})});click('agua',function(){ir({v:'serv',c:c.id,s:'agua'})});
+}
+
+/* ---- Cálculos ---- */
+function consumo(x,l){return red((l-x.base.act)*(x.cte||1))}
+function pago(b,c){return b.unit==null?null:Math.round((b.fijo||0)+b.unit*c)}
+/* Lo estimado para la lectura que se colocó. Se descuenta desde la de terreno, así sirve también para meses ya guardados. */
+function estimado(l,cte){if(!conMod(l))return {lec:l.real,cons:l.cons,pago:l.pago};var m=red((l.real-l.mod)*(cte||1));
+  return {lec:l.mod,cons:red(l.cons-m),pago:l.pago==null||l.unit==null?null:Math.round(l.pago-m*l.unit)}}
+function comparar(l,b,cte){var q=estimado(l,cte),e=q.pago;if(e==null||e<=0||b.total==null)return null;var d=b.total-e,p=Math.abs(d)/e*100,c=b.cons==null||l.unit==null?null:Math.round((b.cons-q.cons)*l.unit);
+  return {dif:d,pct:d/e*100,cumple:Math.max(0,100-p),porCons:c}}
+
+/* ---- Luz o agua ---- */
+function verServ(){
+  var x=serv(),b=x.base,l=x.lect,T=TIPO[vista.s],h=cab(T.n,casa().nombre,hayAlgo(x)?'<button id="tarro" aria-label="Borrar boletas">'+TARRO+'</button>':''),sube;
+  if(b&&l)h+='<div class="placa lec fija '+vista.s+'">'+TORN+'<span class="poner">'+(l.fija?'✓ Lectura tomada':'Coloca esta lectura')+'</span>'+medidor(lectura(x),T.u)+(l.fija?'<span>Registrada el '+dia(l.fija)+'</span>':'')+'</div>';
+  /* Orden del mes: boleta base → lectura en terreno → boleta nueva. */
+  var paso=!b?0:!l?1:2;
+  h+='<ol class="pasos">'+[x.hist.length?'Boleta base':'Primera boleta','Lectura en terreno',x.hist.length?'Boleta nueva':'Segunda boleta'].map(function(t,i){return '<li class="'+(i<paso?'hecho':i===paso?'ahora':'')+'"'+(i===paso?' aria-current="step"':'')+'><b>'+(i<paso?'✓':i+1)+'</b>'+t+'<small>'+(i<paso?'Listo':i===paso?'Esperando':'Después')+'</small></li>'}).join('')+'</ol>';
+  /* La última boleta va siempre antes de lo que hay que hacer. */
+  if(b)h+=papel(x,T);
+  if(b&&l){
+    var c=l.cons,cm=l.mod==null?null:consumo(x,l.mod),d=b.fAct?dias(b.fAct,l.fecha):null;
+    var usa=conMod(l),cv=usa?cm:c;
+    function op(id,si,t,v,k,p){return '<button class="op" id="'+id+'" aria-pressed="'+si+'"'+(l.fija?si?' style="pointer-events:none"':' disabled':'')+'><span>'+t+'</span>'+(v==null?'<b>Crear</b><span>Para ordenar tus pagos</span>':'<b>'+N(v,3)+'</b><span>'+N(k)+' '+T.u+'</span><em>'+P(p)+'</em>')+(v==null?'':'<svg viewBox="0 0 26 26" aria-hidden="true">'+(si?'<circle cx="13" cy="13" r="13" fill="#D2202A"/><path d="M7 13.5l4.2 4.2L19 9.5" fill="none" stroke="#fff" stroke-width="3"/>':'<circle cx="13" cy="13" r="11.5" fill="none" stroke="currentColor" stroke-width="2"/>')+'</svg>')+'</button>'}
+    h+='<h2>'+(l.fija?'La que tomó la compañía':'¿Cuál quieres colocar?')+'</h2><div class="ops">'+op('opr',!usa,'En terreno',l.real,c,l.pago)+op('opm',usa,'Modificada',l.mod,cm,cm==null?null:pago(b,cm))+'</div>';
+    /* Cuando la compañía ya pasó, la elegida queda fija y no se cambia por error. */
+    if(l.fija)h+='<button id="soltar">Todavía no la toman: volver a cambiar</button>';
+    else h+='<div class="sube"><button class="mm" id="menos" aria-label="Bajar uno la modificada"'+((l.mod==null?l.real:l.mod)<=b.act?' disabled':'')+'>−</button>'+(b.cons!=null?'<button id="igual">Igual al mes anterior ('+N(red(b.act+b.cons/(x.cte||1)))+')</button>':'')+'<button class="mm" id="mas1" aria-label="Subir uno la modificada"'+((l.mod==null?l.real:l.mod)>=l.real?' disabled':'')+'>+</button></div><div class="dos">'+(l.mod!=null?'<button id="cmod">Cambiar la modificada</button>':'')+'<button id="otra"'+(l.mod==null?' style="grid-column:1/-1"':'')+'>Corregir la de terreno</button></div><button class="pri" id="fijar">Ya tomaron esta lectura: '+N(lectura(x),3)+'</button><p class="nota">Tócalo cuando la compañía haya pasado. Queda fija hasta que llegue la boleta.</p>';
+    if(usa&&c>cm)h+='<div class="t"><div class="entre"><span>Queda para después</span><b>'+(b.unit!=null?P((c-cm)*b.unit):N(red(c-cm))+' '+T.u)+'</b></div><div class="desp"><i style="flex:'+cm+'"></i><i style="flex:'+red(c-cm)+'"></i></div><div class="entre"><span>Ahora '+N(cm)+' '+T.u+'</span><span>Después '+N(red(c-cm))+' '+T.u+'</span></div><p class="nota">Lo pendiente no desaparece: se suma al mes siguiente. La modificada es para ordenar tus pagos; la compañía cobra según la lectura del medidor.</p></div>';
+    h+='<div class="t"><h2>Consumo</h2>'+(b.cons!=null?'<p>'+(cv===b.cons?'Igual que':sg(red(cv-b.cons),N)+' '+T.u+' que')+' el mes anterior.</p>':'')+grafico(x,c,cm,T)+
+      (l.pago==null?'<p class="nota">Falta el valor por '+T.u+'. Se obtiene de la boleta.</p>':'<p class="nota">El pago es una estimación con los valores de la última boleta.'+(b.aviso?' '+esc(b.aviso):'')+'</p>')+
+      '<p class="nota">Lectura en terreno del '+dia(l.fecha)+(d!=null?', '+d+' días después de la boleta'+(b.fAnt?' (la anterior cubrió '+dias(b.fAnt,b.fAct)+')':''):'')+'.</p></div>';
+  }
+  sube=(b&&!l?'<details class="t"><summary>No tomé la lectura este mes: cargar otra boleta</summary>':'<div class="t">')+'<h2>'+(!b?'Carga la primera boleta':l?'¿Llegó la boleta nueva?':'Cargar otra boleta')+'</h2><p class="nota">'+(l?'Súbela y comparo lo estimado con lo real. ':!b?'Queda registrada tal como viene y es el punto de partida. Después viene la lectura en terreno. ':'')+'El archivo se borra al terminar.</p><button class="'+(l||!b?'pri':'')+'" id="pdf">Subir PDF</button><div class="dos"><button id="cam">Sacar foto</button><button id="gal">Foto guardada</button></div><p class="mal" id="fallo" role="alert"></p><button id="mano">Escribir a mano</button><input type="file" id="fpdf" accept="application/pdf,.pdf" hidden><input type="file" id="fcam" accept="image/*" capture="environment" hidden><input type="file" id="fgal" accept="image/*" hidden>'+(b&&!l?'</details>':'</div>');
+  h+=b&&!l?formLect(x,T)+meses(x)+sube:sube+meses(x);
+  app.innerHTML=h;click('atras',volver);
+  if($('lect'))conectarLect(x);
+  click('tarro',function(){ir({v:'borrar',c:vista.c,s:vista.s})});
+  click('cor',function(){ir({v:'boleta',c:vista.c,s:vista.s,d:Object.assign({},b,{cliente:x.cliente,nombre:x.nombre,dir:x.dir,medidor:x.medidor,cte:x.cte,edita:true})})});
+  click('otra',async function(){if(await confirmarBorrado('Se borra la lectura en terreno'+(l.mod==null?'':' y la modificada')+' para ingresarla de nuevo. ¿Continuar?','Lectura en terreno de '+T.n+': '+N(l.real,3)+' '+T.u+(l.mod==null?'':', y la modificada: '+N(l.mod,3)+' '+T.u))){delete x.lect;guardar();pintar()}});
+  /* Ajuste en la misma pantalla: cambia la modificada y la deja elegida, sin mover la vista. */
+  function ajustar(n,id){l.mod=red(Math.min(l.real,Math.max(b.act,n)));delete l.usa;guardar();var y=scrollY;sinGiro=true;pintar();sinGiro=false;scrollTo(0,y);if($(id))$(id).focus({preventScroll:true})}
+  click('menos',function(){ajustar(Math.ceil(l.mod==null?l.real:l.mod)-1,'menos')});
+  click('mas1',function(){ajustar(Math.floor(l.mod==null?l.real:l.mod)+1,'mas1')});
+  click('igual',function(){var m=red(b.act+b.cons/(x.cte||1));if(m>=l.real)return avisar('El consumo en terreno ya es igual o menor que el anterior: no hay nada que reducir.');ajustar(m,'igual')});
+  app.querySelectorAll('[data-mes]').forEach(function(e){e.onclick=function(){ir({v:'comp',c:vista.c,s:vista.s,i:+e.dataset.mes})}});
+  click('fijar',function(){l.fija=hoy();guardar();pintar();avisar('Lectura '+N(lectura(x),3)+' fijada.')});
+  click('soltar',function(){delete l.fija;guardar();pintar()});
+  if(!l||!l.fija)click('opr',function(){l.usa='real';guardar();pintar()});
+  if(!l||!l.fija)click('opm',function(){if(l.mod==null)return ir({v:'mod',c:vista.c,s:vista.s});delete l.usa;guardar();pintar()});
+  click('cmod',function(){ir({v:'mod',c:vista.c,s:vista.s})});
+  click('pdf',function(){$('fpdf').click()});click('cam',function(){$('fcam').click()});click('gal',function(){$('fgal').click()});
+  click('mano',function(){ir({v:'boleta',c:vista.c,s:vista.s,d:{cliente:x.cliente,nombre:x.nombre,dir:x.dir,medidor:x.medidor,cte:x.cte,ant:b?b.act:null}})});
+  $('fpdf').onchange=function(){leer(this,$('pdf'),false)};$('fcam').onchange=function(){leer(this,$('cam'),true)};$('fgal').onchange=function(){leer(this,$('gal'),true)};
+}
+/* ---- Borrar una boleta, o todo lo de luz o agua ---- */
+var TARRO='<svg class="tarro" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function hayAlgo(x){return !!(x.base||x.hist.length)}
+function esUltima(x,i){var u=x.hist[i];return i===x.hist.length-1&&!!u&&!!x.base&&u.bol.act===x.base.act&&u.bol.fAct===x.base.fAct}
+/* i = mes comparado; -1 = la boleta base cuando no viene de una comparación. */
+function borrarBoleta(x,i){
+  var r=x.hist[i],l;
+  if(r&&!esUltima(x,i)){if(x.hist[i+1]){if(r.ant)x.hist[i+1].ant=r.ant;else delete x.hist[i+1].ant}x.hist.splice(i,1);return}
+  if(r)x.hist.pop();
+  var a=r?r.ant||(x.hist[i-1]||{}).bol:null;
+  if(!a){delete x.base;delete x.lect;return}
+  /* Se vuelve a la boleta anterior, con la lectura más nueva que haya esperando boleta. */
+  x.base=a;l=x.lect||r.lect;x.lect=l;l.cons=consumo(x,l.real);l.pago=pago(a,l.cons);l.unit=a.unit}
+function verBorrar(){
+  var x=serv(),T=TIPO[vista.s],n=T.n,f=x.hist.map(function(r,i){return {i:i,b:r.bol,f:r.bol.fAct||r.fecha,u:esUltima(x,i)}});
+  if(x.base&&!f.some(function(q){return q.u}))f.push({i:-1,b:x.base,f:x.base.fAct,u:true});
+  function nom(q){return q.f?dia(q.f)+' '+q.f.slice(0,4):'Sin fecha'}
+  var l=x.lect;
+  function parte(id,t,v){return '<button id="'+id+'"><span>'+t+'<small>'+N(v,3)+' '+T.u+'</small></span>'+TARRO+'</button>'}
+  app.innerHTML=cab('Borrar',n+', '+casa().nombre)+(l?'<h2>Solo la lectura de este mes</h2><p class="nota">La boleta se queda.</p><div class="meses">'+(l.mod==null?'':parte('bmod','Solo la modificada',l.mod))+parte('bter',l.mod==null?'Lectura en terreno':'Lectura en terreno y modificada',l.real)+'</div>':'')+'<h2>Una boleta</h2><p class="nota">Toca la que quieres borrar.</p><div class="meses">'+f.map(function(q,k){return '<button data-bor="'+k+'"><span>'+nom(q)+'<small>'+P(q.b.total)+(q.u?', la última':'')+'</small></span>'+TARRO+'</button>'}).reverse().join('')+'</div>'+
+    '<div class="t"><h2>Todo lo de '+n+'</h2><p class="nota">Borra sus boletas, lecturas y comparaciones. '+(vista.s==='luz'?'El agua':'La luz')+' no se toca.</p><button class="pri" id="todo">Borrar todo lo de '+n+'</button></div>';
+  click('atras',volver);
+  function listo(t){if(guardar())avisar(t);if(hayAlgo(x))pintar();else volver()}
+  /* Una parte del mes: la boleta no se toca y se vuelve a Luz o Agua para seguir desde ahí. */
+  click('bmod',async function(){if(await confirmarBorrado('¿Borrar solo la modificada? Quedan la boleta y la lectura en terreno. No se puede deshacer.','Lectura modificada de '+n+': '+N(l.mod,3)+' '+T.u)){if(conMod(l))delete l.fija;delete l.mod;delete l.usa;if(guardar())avisar('Modificada borrada.');volver()}});
+  click('bter',async function(){if(await confirmarBorrado('¿Borrar la lectura en terreno'+(l.mod==null?'':' y la modificada')+'? La boleta se queda. No se puede deshacer.','Lectura en terreno de '+n+': '+N(l.real,3)+' '+T.u+(l.mod==null?'':', y la modificada: '+N(l.mod,3)+' '+T.u))){delete x.lect;if(guardar())avisar('Lectura borrada. La boleta sigue guardada.');volver()}});
+  app.querySelectorAll('[data-bor]').forEach(function(e){e.onclick=async function(){var q=f[+e.dataset.bor],r=x.hist[q.i],ant=r&&(r.ant||x.hist[q.i-1]);
+    if(await confirmarBorrado('¿Borrar la boleta del '+nom(q)+'? '+(!q.u?'También se borra su comparación.':ant?'También se borra su comparación, y vuelves a la boleta anterior.':'También se borra la lectura en terreno que depende de ella.')+' No se puede deshacer.','Boleta de '+n+' del '+nom(q)+(q.b.total==null?'':', '+P(q.b.total)))){borrarBoleta(x,q.i);listo('Boleta borrada.')}}});
+  click('todo',async function(){if(await confirmarBorrado('¿Borrar todo lo de '+n+' en "'+casa().nombre+'"? '+(f.length===1?'Es 1 boleta':'Son '+f.length+' boletas')+', con sus lecturas y los datos del cliente. No se puede deshacer.','Todo lo de '+n+' en "'+casa().nombre+'" ('+(f.length===1?'1 boleta':f.length+' boletas')+')')){Object.keys(x).forEach(function(k){delete x[k]});x.hist=[];listo('Se borró todo lo de '+n+'.')}})}
+var DIENTES='<svg viewBox="0 0 320 12" preserveAspectRatio="none" aria-hidden="true"><path fill="#FBFAF5" d="M0 0H320V2'+Array.from({length:20},function(_,i){return 'L'+(312-i*16)+' 12L'+(304-i*16)+' 2'}).join('')+'z"/></svg>';
+/* La última boleta, como papel. */
+function papel(x,T){var b=x.base,k=vista.s,g=[],m,re;
+  if(b.unit!=null&&b.cons!=null){var co=Math.round(b.unit*b.cons);g.push(['Consumo, '+N(b.cons)+' a $'+N(b.unit),co,'var(--c)']);if(b.fijo)g.push(['Cargos fijos y otros',b.fijo,'#1C1F1E']);
+    re=b.total==null?0:b.total-co-Math.round(b.fijo||0);if(re)g.push([re>0?'Otros cobros':k==='luz'?'Subsidio y ajustes':'Ajustes',re,re>0?'#565C59':'#0B6B4F'])}
+  m=Math.max.apply(0,g.map(function(q){return Math.abs(q[1])}))||1;
+  function fi(t,v){return v?'<div><small>'+t+'</small>'+esc(v)+'</div>':''}
+  return '<div class="papel"><div class="hoja"><div class="entre"><div><small>Total de la última boleta</small><div class="tot">'+P(b.total)+'</div>'+(b.fAct?'<small>'+(b.fAnt?dia(b.fAnt)+' al ':'Lectura del ')+dia(b.fAct)+'</small>':'')+'</div><svg viewBox="5 5 90 90" aria-hidden="true">'+(k==='agua'?DIBUJO.agua.replace('#fff','#1F7FB9'):DIBUJO.luz)+'</svg></div><hr>'+
+    '<div class="lecs">'+(b.ant!=null?'<div><small>Anterior</small>'+medidor(b.ant,'',1)+'</div><svg viewBox="0 0 20 28" aria-hidden="true"><path d="M2 14h15m-6-6 6 6-6 6" fill="none" stroke="#1C1F1E" stroke-width="2.5"/></svg>':'')+'<div><small>Actual</small>'+medidor(b.act,'',1)+'</div>'+(b.cons!=null?'<div><small>Consumo</small><b>'+N(b.cons)+' '+T.u+'</b></div>':'')+'</div><hr>'+
+    (g.length?'<h2>En qué se fue</h2>'+g.map(function(q){return '<div class="gasto"><div class="entre"><span>'+q[0]+'</span><b>'+P(q[1])+'</b></div><i style="width:'+Math.abs(q[1])/m*100+'%;background:'+q[2]+'"></i></div>'}).join('')+'<hr>':'')+
+    '<div class="fichas">'+fi('N° de cliente',x.cliente)+fi('N° de medidor',x.medidor)+fi('Nombre',x.nombre)+fi('Dirección',suave(x.dir))+(g.length||b.unit==null?'':fi('Valor por '+T.u,'$'+N(b.unit)))+fi('Próxima lectura',b.prox&&dia(b.prox))+'</div></div>'+DIENTES+'<button id="cor">Corregir estos datos</button></div>'}
+
+/* ---- Modificar la lectura: entre la de la boleta y la de terreno ---- */
+function verMod(){
+  var x=serv(),b=x.base,l=x.lect,T=TIPO[vista.s],v=l.mod==null?l.real:l.mod,ig=b.cons==null?null:red(b.act+b.cons/(x.cte||1));
+  app.innerHTML=cab('Modificar la lectura',T.n+', '+casa().nombre)+'<div class="placa lec '+vista.s+'">'+TORN+'<div class="ajuste"><button id="menos" aria-label="Bajar uno">−</button><span id="tam"></span><button id="mas1" aria-label="Subir uno">+</button></div><input type="range" id="rango" min="'+b.act+'" max="'+l.real+'" step="any" aria-label="Lectura modificada"><div class="ext"><span>Boleta<br>'+N(b.act,3)+'</span><span>En terreno<br>'+N(l.real,3)+'</span></div></div>'+
+    '<div class="ops"><div class="op"><span>Consumo</span><b id="vc"></b><span>'+(b.cons==null?'':'Mes anterior: '+N(b.cons))+'</span></div><div class="op"><span>Pagarías</span><b id="vp"></b><span id="vd"></span></div></div>'+
+    (ig!=null?'<button id="igual">Igual al mes anterior ('+N(ig)+')</button>':'')+'<label>O escribe la lectura<input id="mod" inputmode="decimal" enterkeyhint="done" autocomplete="off"></label><button class="pri" id="gmod"></button>'+(l.mod!=null?'<button id="qmod">Quitar la modificada</button>':'');
+  function poner(n,esc){v=red(Math.min(l.real,Math.max(b.act,n)));var c=consumo(x,v),p=(v-b.act)/((l.real-b.act)||1);
+    $('tam').innerHTML=medidor(v,'',1);$('rango').value=v;$('rango').style.setProperty('--p','calc(17px + (100% - 34px) * '+p+')');$('rango').setAttribute('aria-valuetext',N(v,3));
+    $('vc').textContent=N(c)+' '+T.u;$('vp').textContent=P(pago(b,c));$('vd').textContent=b.unit==null?'':'Después: '+P((l.cons-c)*b.unit);
+    $('menos').disabled=v<=b.act;$('mas1').disabled=v>=l.real;$('gmod').textContent='Colocar '+N(v,3);if(!esc)$('mod').value=N(v,3)}
+  poner(v);click('atras',volver);
+  $('rango').oninput=function(){poner(Math.round(+this.value))};
+  click('menos',function(){poner(Math.ceil(v)-1)});click('mas1',function(){poner(Math.floor(v)+1)});
+  click('igual',function(){if(ig>=l.real)return avisar('El consumo en terreno ya es igual o menor que el anterior: no hay nada que reducir.');poner(ig)});
+  $('mod').oninput=function(){var n=num(this.value);if(n!=null&&n>=b.act&&n<=l.real)poner(n,true)};$('mod').onkeydown=function(e){if(e.key==='Enter')this.blur()};
+  click('gmod',function(){var n=num($('mod').value);if(n==null||n<b.act||n>l.real)return avisar('Escribe una lectura entre '+N(b.act,3)+' y '+N(l.real,3)+'.');l.mod=n;delete l.usa;guardar();volver()});
+  click('qmod',function(){delete l.mod;delete l.usa;guardar();volver()});
+}
+function grafico(x,c,cm,T){
+  var f=x.hist.slice(-4).filter(function(r){return r.bol.fAct!==x.base.fAct||r.bol.act!==x.base.act}).map(function(r){return [r.bol.fAct?F(r.bol.fAct).slice(3):'Antes',r.bol.cons,'']});
+  if(x.base.cons!=null)f.push(['Boleta'+(x.base.fAct?' '+F(x.base.fAct).slice(3):''),x.base.cons,'']);
+  f.push(['En terreno',c,'hoy']);if(cm!=null)f.push(['Modificada',cm,'mod']);
+  var m=Math.max.apply(0,f.map(function(r){return r[1]||0}))||1;
+  return '<div aria-label="Consumo por mes">'+f.map(function(r){return '<div class="fila"><div><span>'+esc(r[0])+'</span><b>'+N(r[1])+' '+T.u+'</b></div><span class="pista"><i class="'+r[2]+'" style="width:'+(r[1]||0)/m*100+'%"></i></span></div>'}).join('')+'</div>'}
+/* Meses ya comparados: lista corta, cada uno abre su comparación. */
+function meses(x){if(!x.hist.length)return '';
+  return '<h2>Estimado contra real</h2><div class="meses">'+x.hist.map(function(r,i){var k=comparar(r.lect,r.bol,x.cte),f=r.bol.fAct||r.fecha;return '<button data-mes="'+i+'"><span>'+(f?dia(f)+' '+f.slice(0,4):'Boleta')+'<small>'+P(r.bol.total)+'</small></span><b>'+(k?N(k.cumple,1)+'%':'—')+'</b><svg viewBox="0 0 12 20" aria-hidden="true"><path d="M2 3l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>'}).reverse().join('')+'</div>'}
+function verComp(){
+  var x=serv(),r=x.hist[vista.i],l=r.lect,b=r.bol,T=TIPO[vista.s],q=estimado(l,x.cte),k=comparar(l,b,x.cte),f=b.fAct||r.fecha,m,h;
+  function barra(t,v,c,tot){return '<div class="fila"><div><span>'+t+'</span><b>'+P(v)+'</b></div><span class="pista"><i class="'+c+'" style="width:'+Math.max(0,v)/tot*100+'%"></i></span></div>'}
+  function causa(t,v,tot){return '<div class="gasto"><div class="entre"><span>'+t+'</span><b>'+(v?sg(v,P):'Sin cambio')+'</b></div>'+(v?'<i style="width:'+Math.abs(v)/tot*100+'%;background:'+(v>0?'var(--ac)':'var(--ok)')+'"></i>':'')+'</div>'}
+  h=cab(f?'Boleta del '+dia(f):'Boleta nueva',T.n+', '+casa().nombre)+'<div class="placa lec fija '+vista.s+'">'+TORN;
+  if(k)h+='<span class="poner">Tu estimación se cumplió</span>'+medidor(Math.round(k.cumple*10)/10,'%',0,2)+'<span>'+(Math.round(k.dif)?'Llegaron <b>'+P(Math.abs(k.dif))+(k.dif>0?' más':' menos')+'</b> que lo estimado':'Llegó justo lo estimado')+'</span></div>';
+  else h+='<span class="poner">Consumo de la boleta</span>'+medidor(b.cons==null?b.act:b.cons,T.u,0,1)+'<span>No había pago estimado para comparar</span></div>';
+  if(k){m=Math.max(q.pago,b.total)||1;h+='<div class="t"><h2>Lo que pagas</h2>'+barra('Estimaste',q.pago,'mod',m)+barra('Llegó en la boleta',b.total,'hoy',m)+'</div>'}
+  h+='<div class="ops"><div class="op"><span>Consumo</span><b>'+N(b.cons)+' '+T.u+'</b><span>Estimaste '+N(q.cons)+'</span></div><div class="op"><span>Valor por '+T.u+'</span><b>'+(b.unit==null?'—':'$'+N(b.unit))+'</b><span>'+(l.unit==null?'':'Antes $'+N(l.unit))+'</span></div></div>';
+  if(k&&k.porCons!=null&&Math.round(k.dif)){var o=Math.round(k.dif)-k.porCons;m=Math.max(Math.abs(k.porCons),Math.abs(o))||1;h+='<div class="t"><h2>Por qué cambió</h2>'+causa('Por el consumo',k.porCons,m)+causa('Por la tarifa y otros cargos',o,m)+'</div>'}
+  h+='<div class="papel '+vista.s+'"><div class="hoja"><h2>Las lecturas</h2><div class="lecs dosl"><div><small>Colocaste</small>'+medidor(q.lec,'',1)+'</div><svg viewBox="0 0 20 28" aria-hidden="true"><path d="M2 14h15m-6-6 6 6-6 6" fill="none" stroke="#1C1F1E" stroke-width="2.5"/></svg><div><small>Boleta</small>'+medidor(b.act,'',1)+'</div></div><hr><div class="fichas"><div><small>En terreno</small>'+N(l.real,3)+', '+dia(l.fecha)+'</div>'+(l.mod!=null?'<div><small>Modificada</small>'+N(l.mod,3)+'</div>':'')+'</div>'+
+    (b.fAct&&b.fAct!==l.fecha?'<hr><small>La compañía leyó '+Math.abs(dias(b.fAct,l.fecha))+(Math.abs(dias(b.fAct,l.fecha))===1?' día ':' días ')+(b.fAct<l.fecha?'antes':'después')+' que tú.</small>':'')+'</div>'+DIENTES+'</div>';
+  var pe=conMod(l)?red((l.real-b.act)*(x.cte||1)):0;
+  if(pe>0)h+='<div class="t"><div class="entre"><span>Quedó pendiente</span><b>'+N(pe)+' '+T.u+'</b></div><p class="nota">'+(b.unit!=null?'Son unos '+P(pe*b.unit)+'. ':'')+'Es lo que marcaba tu medidor en terreno y no entró en esta boleta: se suma al mes siguiente.</p></div>';
+  app.innerHTML=h+'<button class="pri" id="listo">Listo</button>';click('atras',volver);click('listo',volver)}
+
+/* ---- Lectura en terreno: a mano o con foto ---- */
+function formLect(x,T){var b=x.base;return '<div class="placa lec fija '+vista.s+'">'+TORN+'<label class="poner" for="lect">¿Qué marca tu medidor?</label><span class="visorn"><span id="tam"></span><input id="lect" inputmode="none" autocomplete="off" maxlength="12"></span><span>Última boleta: '+N(b.act,3)+'</span></div>'+
+  '<div class="dos fotos"><button id="mc"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M9 4 7 7H3v13h18V7h-4l-2-3zm3 5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9z"/></svg>Sacar foto</button><button id="mg"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M3 4h18v16H3zm2 13h14l-5-7-4 5-2-2z"/></svg>Foto guardada</button></div><div id="foto"></div>'+
+  '<label class="fecha">Fecha de la lectura<input id="lf" type="date" value="'+hoy()+'"></label><div class="teclas">'+['1','2','3','4','5','6','7','8','9',',','0','x'].map(function(k){return '<button data-t="'+k+'"'+(k==='x'?' aria-label="Borrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" d="M8 5h13v14H8l-6-7zm4 4 5 6m0-6-5 6"/></svg>':k===','?' aria-label="Coma">,':'>'+k)+'</button>'}).join('')+'</div><button class="pri" id="gl">Guardar lectura</button><p class="nota">'+(b.prox?'Lee tu medidor cerca del '+dia(b.prox)+' para que la estimación calce mejor con la boleta. ':'')+'La foto se borra al guardar.'+(vista.s==='agua'?' Usa solo los números negros.':'')+'</p><input type="file" id="fmc" accept="image/*" capture="environment" hidden><input type="file" id="fmg" accept="image/*" hidden>'}
+function conectarLect(x){
+  var b=x.base,le=$('lect');
+  /* Los tambores se llenan a medida que se escribe. */
+  function llenar(){var v=le.value.replace(/[^\d,]/g,'').replace(/,(?=.*,)/g,'');if(v!==le.value)le.value=v;
+    var p=v.split(','),e=p[0].split('').filter(Boolean),d=(p[1]||'').split('').filter(Boolean),n=Math.max(e.length,String(Math.floor(b.act)).length,4);if(!v||p.length<2)while(e.length<n)e.push('');
+    $('tam').innerHTML='<span class="med quieto" aria-hidden="true" style="--k:'+(e.length+d.length+1)+'">'+e.map(function(c){return '<i class="'+(c?'':'vac')+'"><s><span></span><span></span><span></span><span>'+c+'</span></s></i>'}).join('')+d.map(function(c){return '<i class="dec"><s><span></span><span></span><span></span><span>'+c+'</span></s></i>'}).join('')+'<u>'+TIPO[vista.s].u+'</u></span>'}
+  le.oninput=llenar;le.onkeydown=function(e){if(e.key==='Enter')le.blur()};llenar();
+  app.querySelectorAll('[data-t]').forEach(function(t){t.onclick=function(){var k=t.dataset.t;if(k==='x')le.value=le.value.slice(0,-1);else if(le.value.length<12&&!(k===','&&(!le.value||le.value.indexOf(',')>=0)))le.value+=k;llenar()}});
+  click('mc',function(){$('fmc').click()});click('mg',function(){$('fmg').click()});
+  $('fmc').onchange=$('fmg').onchange=function(){
+    var f=this.files[0],z=$('foto');this.value='';if(!f)return;if(limpiarFoto)limpiarFoto();
+    var u=URL.createObjectURL(f);limpiarFoto=function(){URL.revokeObjectURL(u);z.innerHTML='';limpiarFoto=null};
+    z.innerHTML='<img alt="Foto del medidor" src="'+u+'"><p class="nota" id="ef" role="status">Leyendo…</p>';
+    function di(t){if(z.isConnected&&z.querySelector('img')&&z.querySelector('img').src===u)z.querySelector('#ef').textContent=t}
+    function mal(){di('No pude leer el número. Escríbelo mirando la foto.')}
+    if(!window.Foto)return di('Sin internet no puedo leer la foto. Escribe el número mirándola.');
+    prepararOcr().then(function(){return Foto.numeros(f,function(p){di(p==null?'Preparando…':'Leyendo '+p+'%')})}).then(function(r){
+      var e=Foto.elegir(r.lista,{anterior:b.act,tope:Math.max(50,(b.cons||0)/(x.cte||1)*3),serie:x.medidor});
+      if(e.lectura==null)return mal();if(!z.isConnected||!z.querySelector('img')||z.querySelector('img').src!==u)return;
+      if(!le.value){le.value=String(e.lectura).replace('.',',');llenar()}di('Leí '+N(e.lectura,3)+'. Revísalo con la foto antes de guardar.')}).catch(mal)};
+  click('gl',async function(){var v=num($('lect').value),f=$('lf').value||hoy();
+    if(v==null)return avisar('Escribe la lectura del medidor.');
+    if(v<b.act)return avisar('Es menor que la lectura de la boleta ('+N(b.act)+'). Revísala.');
+    if(b.fAct&&f<b.fAct)return avisar('La fecha es anterior a la lectura de la boleta ('+F(b.fAct)+').');
+    var c=consumo(x,v);if(b.cons&&c>b.cons*3&&!await pedir('Son '+N(c)+' '+TIPO[vista.s].u+', más del triple del mes anterior. ¿La lectura está bien?'))return;
+    x.lect={real:v,fecha:f,cons:c,pago:pago(b,c),unit:b.unit};guardar();pintar()});
+}
+
+/* ---- Lectores ---- */
+/* Tesseract puede venir de otro sitio: en ese caso su proceso debe partir desde un blob. */
+function traerScript(u){return new Promise(function(ok,mal){var e=document.createElement('script');e.src=LIB+u;e.onload=ok;e.onerror=function(){e.remove();mal(new Error(u))};document.head.appendChild(e)})}
+function prepararOcr(){if(window.Tesseract&&window.Tesseract.listo)return Promise.resolve();
+  return traerScript('vendor/ocr/spa-datos.js').then(function(){return traerScript('vendor/ocr/tesseract.js')}).then(function(){
+    var T=window.Tesseract,b=atob(window.OCR_ES),n=new Uint8Array(b.length);for(var i=0;i<n.length;i++)n[i]=b.charCodeAt(i);window.OCR_ES=null;
+    window.Tesseract=Object.assign({},T,{listo:true,createWorker:function(a,m,o){return T.createWorker([{code:'spa',data:n.slice()}],m,Object.assign({},o,{workerBlobURL:true}))}})})}
+/* Textos del PDF con su posición en el dibujo de la hoja, y las hojas dibujadas para mostrarlas en la revisión. */
+function leerPdf(f,entender){var t,hs=[];return Promise.all([import(LIB+'vendor/pdf.js'),f.arrayBuffer()]).then(function(r){r[0].GlobalWorkerOptions.workerSrc=LIB+'vendor/pdf.worker.js';t=r[0].getDocument({data:new Uint8Array(r[1]),isEvalSupported:false,verbosity:0});return t.promise}).then(function(d){
+  var n=[];for(var i=1;i<=Math.min(d.numPages,6);i++)n.push(i);return Promise.all(n.map(function(i){return d.getPage(i).then(function(p){
+    var v=p.getViewport({scale:1});v=p.getViewport({scale:2400/Math.max(v.width,v.height)});hs[i-1]={p:p,v:v};
+    return p.getTextContent().then(function(c){return c.items.map(function(q){var m=q.transform,h=q.height||Math.abs(m[3])||8,c=v.convertToViewportRectangle([m[4],m[5]-h*.22,m[4]+(q.width||0),m[5]+h*.8]);
+      return {str:q.str,x:m[4],y:m[5],caja:{x0:Math.min(c[0],c[2]),y0:Math.min(c[1],c[3]),x1:Math.max(c[0],c[2]),y1:Math.max(c[1],c[3])}}})})})}))}).then(function(ps){
+  var d=entender(ps);if(!d)return d;
+  var usa={};Object.keys(d._en||{}).forEach(function(k){usa[d._en[k].p]=1});d._v={};
+  /* Si una hoja no se puede dibujar, la revisión sigue sin imagen. */
+  return Promise.all(Object.keys(usa).map(function(n){var h=hs[n],c=document.createElement('canvas');c.width=Math.round(h.v.width);c.height=Math.round(h.v.height);
+    return h.p.render({canvasContext:c.getContext('2d'),viewport:h.v}).promise.then(function(){d._v[n]=c})})).catch(function(){d._v={};d._en={}}).then(function(){return d})}).finally(function(){if(t)t.destroy()})}
+function iso(s){var m=String(s).match(/(\d\d)[\/-](\d\d)[\/-](\d{4})/);return m?m[3]+'-'+m[2]+'-'+m[1]:null}
+function renglones(p){var r=[];p.filter(function(i){return i.str.trim()}).sort(function(a,b){return b.y-a.y}).forEach(function(i){var u=r[r.length-1];if(u&&Math.abs(u.y-i.y)<=3)u.l.push(i);else r.push({y:i.y,l:[i]})});
+  r.forEach(function(u){u.l.sort(function(a,b){return a.x-b.x});u.t=u.l.map(function(i){return i.str.trim()}).join(' ')});return r}
+/* Montos de Aguas del Valle; sirve para el texto del PDF y el de una foto. */
+function montosAgua(ls,d){var u=0,sub=null;ls.forEach(function(t){var m,v=t.match(/\$?\s*([\d.]+)\s*$/);
+    if(/^cargo fijo/i.test(t)&&v)d.fijo=num(v[1]);
+    if((m=t.match(/^(consumo agua|recolecci.n|tratamiento)\s+[\d.,]+\s*m\S*\s+\$?\s*([\d.]+,\d+)/i)))u+=num(m[2]);
+    if(/^subtotal del mes/i.test(t)&&v)sub=num(v[1]);
+    if((m=t.match(/n.mero medidor\s+(\d+)/i)))d.medidor=m[1]});
+  if(u)d.unit=red(u);
+  /* Un total muy distinto del subtotal trae deuda anterior: no es consumo de este mes. */
+  if(sub!=null&&(d.total==null||Math.abs(d.total-sub)>20)){if(d.total!=null)d.nota='El total a pagar ('+P(d.total)+') incluye otros montos. Uso el subtotal del mes.';d.total=sub}
+  if(d.unit!=null&&d.total!=null&&d.cons!=null){var f=Math.round(d.total-d.unit*d.cons);if(d.fijo==null)d.fijo=f}
+  return d}
+function aguaPdf(ps){var d={},R=[],en={};ps.forEach(function(p,n){R=R.concat(renglones(p).map(function(r){r.p=n;return r}))});
+  function pon(k,r,l){l=(l||r.l).map(function(i){return i.caja}).filter(Boolean);if(!l.length)return;if(/^(act|ant|fAct|fAnt|cons)$/.test(k))l=l.map(function(c){return {x0:c.x0-(c.y1-c.y0)*(k==='cons'?5.8:/^f?ant/i.test(k)?5:4.2),y0:c.y0,x1:c.x1,y1:c.y1}});if(!en[k])en[k]={p:r.p,l:[]};if(en[k].p===r.p)en[k].l.push(l)}var T=R.map(function(r){return r.t});
+  if(!/aguasdelvalle/i.test(T.join(' ').replace(/\s/g,'')))return null;
+  var i=R.findIndex(function(r){return /^sr ?\(a\)/i.test(r.t)});
+  if(i>=0){d.nombre=R[i].t.replace(/^sr ?\(a\)\.?\s*/i,'').replace(/\s+\d\d\/\d\d\/\d{4}.*/,'');pon('nombre',R[i],R[i].l.filter(function(q){return /[a-z]{3}/i.test(q.str)}));var x0=R[i].l[0].x,a=[];
+    for(var j=i+1;j<R.length&&a.length<2&&R[i].y-R[j].y<45;j++){var q=R[j].l[0];if(Math.abs(q.x-x0)<15&&/[a-z]{3}/i.test(q.str)){a.push(q.str.trim());pon('dir',R[j],[q])}}d.dir=a.join(', ')}
+  R.forEach(function(r){if(/n.mero medidor/i.test(r.t))pon('medidor',r,r.l.filter(function(q){return /medidor/i.test(q.str)||/^\s*\d{5,}\s*$/.test(q.str)}))});
+  R.forEach(function(r,k){var m,s=r.l.map(function(q){return q.str.trim()}).join(' ');
+    if(d.total==null&&(m=s.match(/^\$ ?([\d.]+)$/))){d.total=num(m[1]);pon('total',r)}
+    r.l.forEach(function(q){if(!d.cliente&&/^\d{5,9}-[\dkK]$/.test(q.str.trim())){d.cliente=q.str.trim();pon('cliente',r,[q])}});
+    if(d.cons==null&&(m=s.match(/^([\d.]+,\d+) ?m3 +([\d.]+,\d+) ?m3$/))){d.cons=num(m[2]);pon('cons',r)}
+    if(d.act==null&&(m=s.match(/^(\d{1,7}) +(\d{1,7})$/))){d.act=+m[1];d.ant=+m[2];var par=r.l.filter(function(q){return q.str.trim()});pon('act',r,[par[0]]);pon('ant',r,[par[par.length-1]]);
+      for(var z=k-1;z>=0&&z>k-4;z--){var g=R[z].t.match(/\d\d[\/-]\d\d[\/-]\d{4}/g);if(g&&g.length>1){d.fAct=iso(g[0]);d.fAnt=iso(g[1]);d.prox=iso(g[2]);var fs=R[z].l.filter(function(q){return /\d{4}/.test(q.str)});pon('fAct',R[z],[fs[0]]);pon('fAnt',R[z],[fs[1]||fs[0]]);break}}}});
+  /* Cobros: desde "Cargo Fijo" hasta que dejan de venir montos. El subtotal repite lo anterior. */
+  var c=R.findIndex(function(r){return /^cargo fijo/i.test(r.t)});d.det=[];
+  for(var w=c;c>=0&&w<R.length;w++){var mm=R[w].t.match(/^(.+?)\s+(?:[\d.,]+\s*m3\s+\$\s*[\d.,]+\s+)?\$\s*(-?\s?[\d.]+)$/);if(!mm)break;
+    if(/^subtotal/i.test(mm[1]))continue;d.det.push({t:mm[1],m:num(mm[2])});pon('det'+(d.det.length-1),R[w]);
+    if(/^cargo fijo/i.test(mm[1]))pon('fijo',R[w]);if(/^(consumo agua|recolecci|tratamiento)/i.test(mm[1]))pon('unit',R[w])}
+  d._en=en;return montosAgua(T,d)}
+function enFotoAgua(bl){var en={},re={cliente:/n.mero de cliente/i,nombre:/^sr/i,fAct:/fechas? de lectura/i,act:/^lecturas\s/i,cons:/^consumos\s/i,medidor:/n.mero medidor/i,fijo:/^cargo fijo/i,unit:/^(consumo agua|recolecci.n|tratamiento)\s/i,total:/total a pagar/i};
+  (bl||[]).forEach(function(b){b.paragraphs.forEach(function(p){p.lines.forEach(function(l){var t=l.text.trim();Object.keys(re).forEach(function(k){if(re[k].test(t)&&(!en[k]||k==='unit')){en[k]=en[k]||{p:0,l:[]};en[k].l.push([l.bbox])}})})})});
+  if(en.act)en.ant=en.act;if(en.fAct)en.fAnt=en.fAct;return en}
+function aguaFoto(txt){var d={},L=txt.split('\n').map(function(s){return s.trim()}),t=L.join(' '),m;
+  if((m=t.match(/lecturas\s+actual\s+(\d+)\s+anterior\s+(\d+)/i))){d.act=+m[1];d.ant=+m[2]}
+  if((m=t.match(/fechas? de lecturas?\s+actual\s+(\S+)\s+anterior\s+(\S+)/i))){d.fAct=iso(m[1]);d.fAnt=iso(m[2])}
+  if((m=t.match(/a facturar\s+([\d.,]+?)\s*m/i)))d.cons=num(m[1]);
+  if((m=t.match(/n.mero de cliente:?\s+(\d{5,9}\s?-\s?[\dk])/i)))d.cliente=m[1].replace(/\s/g,'');
+  if((m=t.match(/total a pagar\s+\$?\s*([\d.]+)/i)))d.total=num(m[1]);
+  return montosAgua(L,d)}
+/* N° de cliente en la boleta de luz: vale el que va junto a su etiqueta, el único que está en el código de barras o el único
+   que se repite. Si hay dudas no se adivina: se ofrecen los números vistos para tocarlos. */
+function buscarCliente(ps,medidor){
+  var v={},barras='',lab=null,sin=function(t){return t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()},RE=/^\d{5,12}(\s?-\s?[\dkK])?$/;
+  function limpio(t){return t.trim().replace(/[.,;:]+$/,'').replace(/\s/g,'')}
+  ps.forEach(function(p){
+    p.forEach(function(i){var t=i.str.trim();if(/^\d{20,}$/.test(t))barras+=' '+t;else if(RE.test(t)){t=limpio(t);if(!medidor||t.replace(/^0+/,'')!==String(medidor).replace(/^0+/,''))v[t]=(v[t]||0)+1}});
+    renglones(p).forEach(function(r,k,R){
+      var m=sin(r.t).match(/(?:n[°ºo.*]{0,3}|numero|nro\.?|codigo)\s*(?:de\s*)?cliente\s*:?\s*(.*)$/);if(!m||lab)return;
+      var q=m[1].match(/^(\d[\d.]{3,12}\d(?:\s?-\s?[\dk])?)(?!\d)/);
+      if(q){lab=q[1].replace(/[\s.]/g,'');return}
+      var e=r.l.find(function(i){return /cliente/.test(sin(i.str))}),b=e&&R[k+1]&&r.y-R[k+1].y<30&&R[k+1].l.find(function(i){return Math.abs(i.x-e.x)<60&&RE.test(i.str.trim())});
+      if(b)lab=limpio(b.str)});
+  });
+  var c=Object.keys(v),en=c.filter(function(t){var d=t.replace(/\D/g,'');return d.length>5&&(barras.indexOf(d)>=0||t.indexOf('-')>0&&barras.indexOf(t.split('-')[0])>=0)}),re=c.filter(function(t){return v[t]>1});
+  return {n:lab||(en.length===1?en[0]:!en.length&&re.length===1?re[0]:null),op:c.sort(function(a,b){return (en.indexOf(b)>=0)-(en.indexOf(a)>=0)||v[b]-v[a]}).slice(0,6)}}
+function direccionLuz(ps){var d=null;ps.forEach(function(p){if(d)return;
+  var e=p.find(function(i){return /^direcci.n (de |del )?suministro/i.test(i.str.trim())});if(!e)return;
+  var R=renglones(p.filter(function(i){return i.x>=e.x-3&&i.x<e.x+230})),k=R.findIndex(function(r){return r.l.indexOf(e)>=0}),t=[R[k].t.replace(/^[^:]*:\s*/,'')],y=R[k].y;
+  for(var j=k+1;j<R.length&&j<k+4&&y-R[j].y<16&&!/:|^(subestaci|sector)/i.test(R[j].t);j++){t.push(R[j].t);y=R[j].y}
+  if(t.length>2)t=[t.slice(0,-1).join(' '),t[t.length-1]];
+  d={t:t.filter(Boolean).join(', '),en:{p:ps.indexOf(p),l:R.slice(k,j).map(function(r){return r.l.map(function(i){return i.caja}).filter(Boolean)}).filter(function(l){return l.length})}}});return d}
+function luz(b,ps){if(!b)return null;var d={cliente:b.cliente,total:b.total,cons:b.kwh},m=b.medidor;
+  if(b.titular){d.nombre=b.titular.nombre;d.dir=[b.titular.direccion,b.titular.comuna].filter(Boolean).join(', ')}
+  if(m){d.medidor=m.n;d.ant=m.anterior;d.act=m.actual;d.cte=m.cte}
+  var en=d._en={},bd=b.donde||{};
+  [['fAnt','mes'],['fAct','mes'],['cons','kwh'],['total','total'],['fijo','admin'],['medidor','medidor'],['act','medidor'],['ant','medidor'],['cliente','cliente']].forEach(function(x){if(bd[x[1]])en[x[0]]=bd[x[1]]});
+  if(bd.medidor&&bd.medidor.l.length>1){en.act={p:bd.medidor.p,l:[bd.medidor.l[0]]};en.ant={p:bd.medidor.p,l:[bd.medidor.l[1]]};en.medidor=en.act}
+  if(bd.elec)en.unit={p:bd.elec.p,l:bd.elec.l.concat(bd.transporte&&bd.transporte.p===bd.elec.p?bd.transporte.l:[])};
+  d.det=[];function det(t,m,k){if(m==null||!m&&!bd[k])return;if(bd[k])en['det'+d.det.length]=bd[k];d.det.push({t:t,m:m})}
+  det('Administración del servicio',b.cargos.admin,'admin');det('Transporte de electricidad',b.cargos.transporte,'transporte');det('Electricidad consumida',b.elec,'elec');
+  Calc.CARGOS.forEach(function(c){if(c.id!=='admin'&&c.id!=='transporte')det(c.label,b.cargos[c.id]==null?null:(c.resta?-1:1)*b.cargos[c.id],c.id)});
+  b.otros.forEach(function(o,i){det(/[a-z]{3}/i.test(o.nombre)?o.nombre:'Otro cobro',(o.resta?-1:1)*o.monto,'otro'+i)});
+  if(ps){var dr=direccionLuz(ps);if(dr){d.dir=dr.t;if(dr.en.l.length)en.dir=dr.en}var tx=ps.map(function(p){return renglones(p).map(function(r){return r.t}).join('\n')}).join('\n'),px=tx.match(/pr.xima lectura:?\s*(\d\d\/\d\d\/\d{4})/i),cu=tx.match(/subsidio[^(\n]*\((\d+) de (\d+)\)/i);if(px)d.prox=iso(px[1])}
+  if(!d.cliente&&ps){var q=buscarCliente(ps,d.medidor);d.cliente=q.n;if(!q.n)d.op=q.op}
+  if(ps&&!b.vistas)ps.forEach(function(p,n){p.forEach(function(i){var t=i.str.trim();if(!i.caja)return;if(!en.cliente&&d.cliente&&t.replace(/\s/g,'')===d.cliente)en.cliente={p:n,l:[[i.caja]]};if(!en.nombre&&/^sr\.? ?\(a\)/i.test(t))en.nombre={p:n,l:[[i.caja]]}})});
+  else if(ps)delete en.dir;
+  if(b.periodo){d.fAnt=b.periodo.desde;d.fAct=b.periodo.hasta}
+  var s=b.otros.filter(function(o){return /saldo anterior/i.test(o.nombre)}).reduce(function(t,o){return t+(o.resta?-1:1)*o.monto},0);
+  if(s&&d.total!=null){d.nota='El total a pagar ('+P(d.total)+') incluye un saldo anterior. Lo dejé fuera.';d.total-=s}
+  if(b.elec!=null&&b.kwh){d.unit=red((b.elec+(b.cargos.transporte||0))/b.kwh);
+    /* Solo cuenta lo que se repite: los ajustes de sencillo y los descuentos sueltos no van en la estimación. */
+    var suma=function(l){return l.reduce(function(t,o){return t+o.monto},0)},saldo=/saldo anterior/i,ley=/subsidio/i;
+    var desc=b.otros.filter(function(o){return o.resta&&!saldo.test(o.nombre)}),sub=suma(desc.filter(function(o){return ley.test(o.nombre)})),resto=suma(desc)-sub,av=[];
+    d.fijo=(b.cargos.admin||0)+(b.cargos.arriendo||0)+suma(b.otros.filter(function(o){return !o.resta&&o.monto>=100&&!saldo.test(o.nombre)&&!/ajuste|facilitar|efectivo/i.test(o.nombre)}));
+    if(sub&&cu&&+cu[1]>=+cu[2])av.push('Esta boleta traía la última cuota del subsidio ('+P(sub)+', cuota '+cu[1]+' de '+cu[2]+'). No lo cuento en la estimación del próximo mes.');
+    else if(sub&&cu){d.fijo-=sub;av.push('Quedan cuotas del subsidio: la estimación ya descuenta '+P(sub)+'.')}
+    else if(sub)av.push('La boleta traía un subsidio de '+P(sub)+' y no pude ver si sigue. No lo cuento en la estimación.');
+    if(resto>0)av.push('La boleta traía descuentos por '+P(resto)+'. No los cuento en la estimación del próximo mes.');
+    if(av.length)d.aviso=av.join(' ')}
+  return d}
+function leer(inp,bt,foto){var f=inp.files[0],s=vista.s,v=vista,tx=bt.textContent;inp.value='';if(!f)return;
+  function di(p){bt.textContent=p==null?'Preparando…':'Leyendo '+p+'%'}
+  bt.disabled=true;bt.textContent='Leyendo…';var w;
+  var p=!foto?leerPdf(f,function(ps){return s==='agua'?aguaPdf(ps):luz(Boleta.interpretar(ps),ps)})
+    :prepararOcr().then(function(){if(s==='luz'){var vio=[],o0=Boleta.interpretar;Boleta.interpretar=function(p,o){vio=vio.concat(p);return o0(p,o)};return Foto.leer(f,di).finally(function(){Boleta.interpretar=o0}).then(function(b){b.vistas=b.vistas||[];var d=luz(b,vio);if(d)d._v=b.vistas;return d})}
+      var o=LIB+'vendor/ocr/';di(null);return Tesseract.createWorker('spa',1,{workerPath:o+'worker.js',corePath:o,langPath:o.slice(0,-1),cacheMethod:'none',logger:function(m){if(m.status==='recognizing text')di(Math.round(m.progress*100))}})
+        .then(function(q){w=q;return w.setParameters({tessedit_pageseg_mode:'6'})}).then(function(){return createImageBitmap(f)}).then(function(im){var e=Math.min(1,2800/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*e);c.height=Math.round(im.height*e);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+          return w.recognize(c,{},{text:true,blocks:true}).then(function(r){var d=aguaFoto(r.data.text);d._v=[c];d._en=enFotoAgua(r.data.blocks);return d})}).finally(function(){if(w)w.terminate()})});
+  p.then(function(d){if(vista!==v)return;if(!d||d.act==null&&d.total==null)throw {aviso:'No reconocí esta boleta. Leo las de '+(s==='agua'?'Aguas del Valle':'CGE')+'; también puedes escribirla a mano.'};soltarHoja();hoja={v:d._v||{},en:d._en||{}};delete d._v;delete d._en;ir({v:'boleta',c:v.c,s:s,d:Object.assign(d,{leida:true})})})
+   .catch(function(e){var z=$('fallo');if(z)z.textContent=(e&&e.aviso||'No se pudo leer el archivo. Puedes escribir los datos a mano.')+(e&&e.aviso?'':' Detalle: '+String(e&&(e.message||e.name||e.type)||e).slice(0,160))}).then(function(){bt.disabled=false;bt.textContent=tx});
+}
+
+/* ---- Confirmar los datos de la boleta ---- */
+function verBoleta(){rev=null;if(vista.d.leida)return revisar();verFormulario()}
+function verFormulario(){var d=vista.d,x=serv(),T=TIPO[vista.s];
+  function falta(k){return d.leida&&(d[k]==null||d[k]==='')?' <b class="mal">No lo encontré: escríbelo</b>':''}
+  function c(k,t,n){return '<label>'+t+falta(k)+'<input id="b_'+k+'"'+(n?' inputmode="decimal"':'')+' autocomplete="off" value="'+esc(d[k]==null?'':n?N(d[k],3):d[k])+'"></label>'}
+  function fe(k,t){return '<label>'+t+'<input type="date" id="b_'+k+'" value="'+esc(d[k]||'')+'"></label>'}
+  app.innerHTML=cab(d.edita?'Corregir la boleta':'Revisa la boleta')+'<p class="nota">Compara con tu boleta y corrige lo que haga falta. Solo la lectura actual es obligatoria.</p>'+(d.nota?'<p class="mal">'+esc(d.nota)+'</p>':'')+(d.aviso?'<p class="nota">'+esc(d.aviso)+'</p>':'')+'<div class="t">'+c('cliente','N° de cliente')+(d.op&&d.op.length?'<p class="nota">Vi estos números en la boleta. Toca el correcto:</p><div class="dos">'+d.op.map(function(t){return '<button data-op="'+esc(t)+'">'+esc(t)+'</button>'}).join('')+'</div>':'')+c('nombre','Nombre')+'<label>Dirección'+falta('dir')+'<textarea id="b_dir" rows="2" autocomplete="off" style="resize:none">'+esc(d.dir||'')+'</textarea></label>'+c('medidor','N° de medidor')+'</div><div class="t"><div class="dos">'+c('ant','Lectura anterior',1)+c('act','Lectura actual',1)+fe('fAnt','Fecha anterior')+fe('fAct','Fecha actual')+'</div>'+c('cons','Consumo ('+T.u+')',1)+'</div><div class="t">'+c('total','Total del mes ($)',1)+c('fijo','Cargos fijos y otros ($)',1)+c('unit','Valor por '+T.u+' ($)',1)+'<p class="nota">Si dejas vacío el valor por '+T.u+', lo calculo con el total, los cargos fijos y el consumo.</p></div><button class="pri" id="si">Está bien, guardar</button>';
+  click('atras',volver);
+  app.querySelectorAll('[data-op]').forEach(function(b){b.onclick=function(){$('b_cliente').value=b.dataset.op}});
+  click('si',function(){guardarBoleta(d,function(k){return $('b_'+k).value})});
+}
+/* g(k) entrega cada dato como texto: del formulario o de la revisión. */
+async function guardarBoleta(d,g){var x=serv(),n={},malo=null;['ant','act','cons','total','fijo','unit'].forEach(function(k){var t=g(k).trim();n[k]=num(t);if(t&&n[k]==null)malo=t});
+    if(malo)return avisar('No entiendo el número "'+malo+'".');if(n.act==null)return avisar('Falta la lectura actual.');
+    if(n.ant!=null&&n.act<n.ant)return avisar('La lectura actual es menor que la anterior. Revísalas.');
+    if(d.prox)n.prox=d.prox;if(d.aviso)n.aviso=d.aviso;n.fAnt=g('fAnt')||null;n.fAct=g('fAct')||null;if(n.fAnt&&n.fAct&&n.fAnt>=n.fAct)return avisar('Revisa las fechas de lectura.');
+    var cte=d.cte||x.cte||1;if(n.cons==null&&n.ant!=null)n.cons=red((n.act-n.ant)*cte);
+    if(n.unit==null&&n.total!=null&&n.cons){n.fijo=n.fijo||0;n.unit=red((n.total-n.fijo)/n.cons)}
+    if(n.total==null&&n.unit!=null&&n.cons!=null)n.total=pago(n,n.cons);
+    var cl=g('cliente').trim();if(!d.edita&&x.cliente&&cl&&cl!==x.cliente&&!await pedir('El N° de cliente cambió de '+x.cliente+' a '+cl+'. ¿Es la boleta de esta casa?'))return;
+    var b=x.base,nueva=!d.edita&&b&&x.lect&&(n.act!==b.act||n.fAct&&b.fAct&&n.fAct>b.fAct);
+    if(!d.edita&&b&&(n.act<b.act||n.fAct&&b.fAct&&n.fAct<b.fAct)&&!await pedir('Esta boleta parece más antigua que la guardada. ¿Usarla igual como base?'))return;
+    if(b&&(n.act<b.act||n.fAct&&b.fAct&&n.fAct<b.fAct))nueva=false;
+    if(nueva&&n.ant!=null&&n.ant!==b.act&&!await pedir('La lectura anterior de esta boleta ('+N(n.ant)+') no calza con la guardada ('+N(b.act)+'). Puede faltar un mes. ¿Comparar igual?'))return;
+    x.cliente=cl;x.nombre=g('nombre').trim();x.dir=g('dir').replace(/\s+/g,' ').trim();x.medidor=g('medidor').trim();x.cte=cte;if(x.dir)casa().dir=x.dir;
+    if(nueva){x.hist.push({fecha:hoy(),lect:x.lect,bol:n,ant:b});delete x.lect}
+    /* Si esta boleta ya se había comparado con una estimación, la comparación usa los datos corregidos. */
+    var u=x.hist[x.hist.length-1];if(d.edita&&u&&u.bol.act===b.act&&u.bol.fAct===b.fAct)u.bol=n;
+    x.base=n;
+    /* Misma boleta corregida: la lectura en terreno se conserva y se recalcula. */
+    if(x.lect){if(x.lect.real<n.act){delete x.lect;var ojo='La lectura en terreno era menor que la de esta boleta. Ingrésala de nuevo.'}else{x.lect.cons=consumo(x,x.lect.real);x.lect.pago=pago(n,x.lect.cons);x.lect.unit=n.unit;if(x.lect.mod<n.act){if(conMod(x.lect))delete x.lect.fija;delete x.lect.mod}}}
+    /* Una boleta nueva deja el respaldo pendiente. */
+    if(!d.edita){S.debe=true;saltado=false}
+    var bien=guardar();if(!bien)delete S.debe;
+    if(d.edita){if(bien)avisar(ojo||'Cambios guardados.')}else if(bien)ofrecer={t:nueva?'Boleta guardada y comparada':'Boleta guardada',x:ojo};
+    /* Boleta nueva: se abre la comparación en lugar del formulario; al salir de ella se ofrece el respaldo. */
+    if(!nueva)return volver();
+    vista={v:'comp',c:vista.c,s:vista.s,i:x.hist.length-1,n:vista.n};if(conHist)try{history.replaceState(vista,'')}catch(e){conHist=false}pintar()}
+
+/* ---- Revisión paso a paso: cada dato se compara con la boleta antes de guardarlo ---- */
+var hoja=null,visor=null,rev=null;
+function soltarHoja(){if(visor)visor.soltar();visor=null;if(hoja)Object.keys(hoja.v).forEach(function(k){hoja.v[k].width=hoja.v[k].height=0});hoja=null}
+var NOM={cliente:'N° de cliente',nombre:'Nombre',dir:'Dirección',fAnt:'Fecha anterior',fAct:'Fecha actual',medidor:'N° de medidor',ant:'Lectura anterior',act:'Lectura actual',cons:'Consumo',unit:'Valor por ',fijo:'Cargos fijos y otros',total:'Total del mes'};
+var PASOS=[['Cliente',['cliente','nombre','dir']],['Período',['fAnt','fAct']],['Medidor y lecturas',['medidor','ant','act']],['Consumo y valor',['cons','unit']],['Cobros y total',['total','fijo']]];
+function nomDe(k){return k==='unit'?NOM.unit+TIPO[vista.s].u:NOM[k]}
+function valDe(k){var v=vista.d[k],u=TIPO[vista.s].u;if(v==null||v==='')return 'Falta';return /^f[A]/.test(k)?F(v):k==='ant'||k==='act'?N(v)+' '+u:k==='cons'?N(v)+' '+u:k==='unit'?'$'+N(v):k==='fijo'||k==='total'?P(v):v}
+function textoDe(k){var v=vista.d[k];return v==null?'':typeof v==='number'?N(v,3):String(v)}
+function vacio(k){var v=vista.d[k];return v==null||v===''}
+function hayHoja(){return !!hoja&&Object.keys(hoja.v).length>0}
+function revisar(){rev={e:-1,txt:{}};revInicio()}
+function revInicio(){
+  rev.e=-1;
+  var T=[].concat.apply([],PASOS.map(function(p){return p[1]})),n=T.filter(function(k){return !vacio(k)}).length,d=vista.d,pg=hoja&&(hoja.en.total||hoja.en.fijo||hoja.en.act),c=pg&&hoja.v[pg.p]||hayHoja()&&hoja.v[Object.keys(hoja.v)[0]];
+  app.innerHTML=cab('Revisa tu boleta')+'<p>Leí <b>'+n+' de '+T.length+'</b> datos. Compáralos con tu boleta.</p>'+
+    (c?'<div><button class="mini" id="comp"><canvas></canvas><span>Tocar para ver completa</span></button></div>':'<p class="nota">No pude mostrar la boleta aquí. Tenla a mano para comparar.</p>')+
+    (d.nota?'<p class="mal">'+esc(d.nota)+'</p>':'')+'<button class="pri" id="paso">Revisar paso a paso</button><button id="canc">Cancelar</button>';
+  click('atras',volver);click('canc',volver);click('paso',function(){revPaso(0)});
+  if(c){Visor.mini($('comp').querySelector('canvas'),c,{x0:0,y0:0,x1:c.width,y1:c.height});click('comp',verCompleta)}
+  scrollTo(0,0)}
+function verCompleta(){var d=document.createElement('dialog');d.className='completa';d.innerHTML='<button>Volver</button>';dlg=d;
+  Object.keys(hoja.v).forEach(function(k){var o=hoja.v[k],c=document.createElement('canvas');c.width=o.width;c.height=o.height;c.getContext('2d').drawImage(o,0,0);d.appendChild(c)});
+  d.onclose=function(){d.querySelectorAll('canvas').forEach(function(c){c.width=c.height=0});d.remove();if(dlg===d)dlg=null};d.querySelector('button').onclick=function(){d.close()};document.body.appendChild(d);d.showModal()}
+/* Acerca la boleta a los datos pedidos, los marca y los agranda con la lupa. */
+function mostrar(ks){
+  if(!$('visor'))return;if(!visor)visor=Visor.crear();if(!visor.cv.isConnected)$('visor').appendChild(visor.cv);
+  var l=ks.map(function(k){return hoja.en[k]}).filter(function(e){return e&&hoja.v[e.p]});
+  if(!l.length){var k0=Object.keys(hoja.v)[0],c0=hoja.v[k0];visor.ir(c0,{x0:0,y0:0,x1:c0.width,y1:c0.height});return}
+  var p=l[0].p,img=hoja.v[p],fs=[];
+  /* Lo que está en el mismo renglón se agranda junto. */
+  l.forEach(function(e){if(e.p===p)e.l.forEach(function(x){var u=Visor.unir(x),f=fs.find(function(o){var c=(u.y0+u.y1)/2;return c>o.y0&&c<o.y1});
+    if(f){x.forEach(function(c){if(f.x.indexOf(c)<0)f.x.push(c)})}else fs.push({y0:u.y0,y1:u.y1,x:x.slice()})})});
+  fs.sort(function(a,b){return a.y0-b.y0});
+  var ls=fs.map(function(f){return f.x}),u=Visor.unir([].concat.apply([],ls)),w=u.x1-u.x0,an=Math.max(w*1.08,img.width*.3),cx=(u.x0+u.x1)/2;
+  visor.ir(img,{x0:cx-an/2,x1:cx+an/2,y0:u.y0,y1:u.y1},ls)}
+/* Datos que están juntos en la boleta se ven en un solo acercamiento. */
+function juntos(ks){var g=[];if(!hayHoja())return [ks];
+  ks.forEach(function(k){var e=hoja.en[k],u=e&&Visor.unir([].concat.apply([],e.l)),o=e&&g.find(function(x){return x.u&&x.p===e.p&&u.y0-x.u.y1<(u.y1-u.y0)/e.l.length*1.5&&x.u.y0-u.y1<(u.y1-u.y0)/e.l.length*1.5&&Math.min(Math.abs(u.x0-x.u.x1),Math.abs(x.u.x0-u.x1),Math.abs(u.x0-x.u.x0))<hoja.v[e.p].width*.35});
+    if(o){o.k.push(k);o.u=Visor.unir([o.u,u])}else g.push({k:[k],p:e&&e.p,u:u})});
+  /* Sin lugar conocido: acompaña al anterior, para no mostrar la hoja entera en un paso aparte. */
+  return g.reduce(function(t,x){if(!x.u&&t.length)t[t.length-1]=t[t.length-1].concat(x.k);else t.push(x.k);return t},[])}
+function comprobar(e){var d=vista.d,T=TIPO[vista.s],x;
+  if(e===2||e===3){if(d.act==null||d.ant==null||d.cons==null)return null;x=red((d.act-d.ant)*(d.cte||1));
+    return {ok:Math.abs(x-d.cons)<.5,t:N(d.act)+' − '+N(d.ant)+((d.cte||1)>1?' × '+N(d.cte):'')+' = '+N(x)+' '+T.u+(Math.abs(x-d.cons)<.5?', igual al consumo de la boleta':', pero la boleta dice '+N(d.cons)+' '+T.u)}}
+  if(e===4){if(!d.det||!d.det.length||d.total==null)return null;x=d.det.reduce(function(t,o){return t+o.m},0);var f=Math.round(d.total-x);
+    return {ok:!f,t:!f?'Los cobros suman '+P(x)+' y cuadran con el total':'Los cobros suman '+P(x)+': hay '+P(Math.abs(f))+' de diferencia con el total. Compáralos con tu boleta.'}}
+  return null}
+function revPaso(e,edita,ini){
+  onscroll=null;
+  if(e<0)return revInicio();if(e>=PASOS.length)return revFin();
+  rev.e=e;var d=vista.d,ks=PASOS[e][1],sin=ks.filter(vacio),q=comprobar(e);edita=edita||sin.length>0||ks.some(function(k){return k in rev.txt});
+  var h=cab(PASOS[e][0])+'<div class="prog"><b>Paso '+(e+1)+' de '+PASOS.length+'</b></div><div class="barra"><i style="width:'+(e+1)/PASOS.length*100+'%"></i></div>'+(hayHoja()?'<div id="visor"></div>':'');
+  if(edita)h+='<p class="preg">'+(sin.length?'No encontré: '+sin.map(nomDe).join(', ')+'. Búscalo en tu boleta y escríbelo.':'Corrige lo que no calce.')+'</p>'+
+    (e===0&&d.op&&d.op.length?'<p class="nota">Vi estos números. Toca el de cliente:</p><div class="dos">'+d.op.map(function(t){return '<button data-op="'+esc(t)+'">'+esc(t)+'</button>'}).join('')+'</div>':'')+
+    ks.map(function(k){var v=esc(k in rev.txt?rev.txt[k]:textoDe(k));return '<label>'+nomDe(k)+(k==='total'||k==='fijo'||k==='unit'?' ($)':'')+(k==='dir'?'<textarea id="b_dir" rows="2" style="resize:none">'+v+'</textarea>':'<input id="b_'+k+'"'+(/^f[A]/.test(k)?' type="date"':/^(ant|act|cons|unit|fijo|total)$/.test(k)?' inputmode="decimal"':'')+' autocomplete="off" value="'+v+'">')+'</label>'}).join('')+
+    '<button class="pri" id="sig">Guardar y seguir</button><button id="ant">Anterior</button>';
+  else h+='<p class="preg" id="preg">¿Estos datos están bien?</p>'+(e===4&&hayHoja()?'<p class="nota">Baja para recorrer los cobros, o toca uno para verlo en la boleta.</p>':'')+
+    (e===4&&d.det?d.det.map(function(o,i){return '<button class="dato" data-k="det'+i+'"><span>'+esc(o.t)+'</span><b>'+P(o.m)+'</b></button>'}).join(''):'')+
+    ks.filter(function(k){return !(e===4&&k==='fijo'&&d.det&&d.det.length)}).map(function(k){return '<button class="dato" data-k="'+k+'"><span>'+nomDe(k)+'</span><b>'+esc(valDe(k))+'</b></button>'}).join('')+
+    (q?'<p class="'+(q.ok?'ok':'mal')+'" id="cuadra">'+(q.ok?'✓ ':'')+esc(q.t)+'</p>':'')+(e===4?'<p class="nota">Para estimar uso '+P(d.fijo)+' de cargos que se repiten, más el consumo. '+esc(d.aviso||'')+'</p>':'')+
+    '<button class="pri" id="sig">Sí, está bien</button><div class="dos"><button id="ant">Anterior</button><button id="corr">Corregir</button></div>';
+  app.innerHTML=h;scrollTo(0,0);click('atras',atras);click('ant',function(){rev.atras()});
+  /* Lo escrito sin guardar se conserva al volver atrás. */
+  rev.atras=function(){if(edita)ks.forEach(function(k){if($('b_'+k).value!==textoDe(k))rev.txt[k]=$('b_'+k).value;else delete rev.txt[k]});
+    if(!edita&&g>0){g--;verGrupo()}else revPaso(e-1,false,'final')};click('corr',function(){revPaso(e,true)});
+  var filas=[].slice.call(app.querySelectorAll('.dato')),gs=e===4?[ks]:juntos(ks),g=ini==='final'?gs.length-1:0,ahora='';
+  function marcar(l){if(ahora===l.join())return;ahora=l.join();filas.forEach(function(o){o.setAttribute('aria-pressed',l.indexOf(o.dataset.k)>=0)});if(hayHoja())mostrar(l)}
+  function verGrupo(){marcar(gs[g]);filas.forEach(function(o){o.classList.toggle('visto',gs.slice(0,g).some(function(x){return x.indexOf(o.dataset.k)>=0}))});$('preg').textContent=gs[g].length>1?'¿Estos datos están bien?':'¿Este dato está bien?'}
+  if(edita){if(hayHoja())mostrar(gs[0])}
+  else if(e<4)verGrupo();
+  else if(filas.length){
+    /* En la cuenta, el acercamiento sigue al cobro que se está mirando al bajar. */
+    marcar([filas[0].dataset.k]);var seguir=function(){var m=document.documentElement.scrollHeight-innerHeight;if(m<20)return;var n=Math.round(Math.min(1,scrollY/Math.max(1,m-40))*(filas.length-1));marcar([filas[n].dataset.k])};onscroll=seguir}
+  filas.forEach(function(b){b.onclick=function(){marcar([b.dataset.k])}});
+  app.querySelectorAll('[data-op]').forEach(function(b){b.onclick=function(){$('b_cliente').value=b.dataset.op}});
+  ks.forEach(function(k){var i=$('b_'+k);if(i&&hayHoja())i.onfocus=function(){if(hoja.en[k])mostrar([k])}});
+  click('sig',function(){
+    if(edita){var n={};for(var i=0;i<ks.length;i++){var k=ks[i],t=$('b_'+k).value.replace(/\s+/g,' ').trim();
+        if(/^(ant|act|cons|unit|fijo|total)$/.test(k)){n[k]=num(t);if(t&&n[k]==null)return avisar('No entiendo el número "'+t+'".')}else n[k]=t||null}
+      if(e===2&&n.act==null)return avisar('La lectura actual es obligatoria.');
+      if(e===2&&n.ant!=null&&n.act<n.ant)return avisar('La lectura actual es menor que la anterior. Revísalas.');
+      if(e===1&&n.fAnt&&n.fAct&&n.fAnt>=n.fAct)return avisar('La fecha actual debe ser posterior a la anterior.');
+      Object.assign(d,n);ks.forEach(function(k){delete rev.txt[k]});
+      /* Se vuelve a mostrar corregido, para confirmarlo; lo que se dejó vacío no se pide de nuevo. */
+      if(!ks.some(vacio))return revPaso(e)}
+    else if(g<gs.length-1){g++;return verGrupo()}
+    revPaso(e+1)})}
+function revFin(){onscroll=null;var d=vista.d,ma=[2,4].map(comprobar).filter(function(q){return q&&!q.ok});rev.e=PASOS.length;
+  app.innerHTML=cab(ma.length?'Hay algo que no cuadra':'Boleta revisada')+(ma.length?ma.map(function(q){return '<p class="mal">'+esc(q.t)+'</p>'}).join('')+'<p class="nota">Puedes volver a revisar o guardarla igual.</p>':'<p class="ok">✓ Todo listo para guardar</p>')+
+    '<div class="t">'+dl([].concat.apply([],PASOS.map(function(p){return p[1]})).map(function(k){return [nomDe(k),valDe(k)]}))+'</div><button class="pri" id="si">Guardar boleta</button><button id="ant">Volver a revisar</button><p class="nota">Al guardar, el archivo se borra de la app.</p>';
+  rev.atras=function(){revPaso(PASOS.length-1,false,'final')};
+  scrollTo(0,0);click('atras',atras);click('ant',function(){revPaso(0)});click('si',function(){guardarBoleta(d,textoDe)})}
+
+/* Enter termina de escribir y esconde el teclado en todos los campos. */
+document.addEventListener('focusin',function(e){if(e.target.tagName==='INPUT')e.target.enterKeyHint='done'});
+document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();e.target.blur()}});
+window.MiLectura={aguaFoto:aguaFoto,luz:luz,buscarCliente:buscarCliente};
+partir();
+/* Sin internet: solo en la app publicada, no dentro de Claude ni en la APK, que ya trae todo adentro. */
+if('serviceWorker' in navigator&&window.top===window&&/\.github\.io$|^localhost$/.test(location.hostname)&&!window.claude&&!window.Capacitor)addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v='+APP_VERSION).catch(function(){})});
+})();
+</script></body></html>
