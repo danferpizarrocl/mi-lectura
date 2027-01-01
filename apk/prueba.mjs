@@ -26,10 +26,10 @@ await ev(`document.getElementById('datos').click()`);await esp(1);await ev(`docu
 await ver('en avisos');adb('input keyevent 4');await esp(2);await ver("tras atras");ok('atrás físico vuelve a Mis datos',await ev(`document.querySelector('h1').innerText`)==='Mis datos');
 await ev(`document.getElementById('copia').click()`);await esp(2);const ar=adb('ls /sdcard/Download');ok('copia en Descargas',/mi-lectura-copia-2027-01-01/.test(ar),ar);
 adb('input keyevent 4');await esp(1);adb('input keyevent 4');await esp(1);ok('atrás en el inicio sale',!adb('dumpsys activity activities').split('\n').some(l=>/ResumedActivity/.test(l)&&l.includes(P)));
-adb(`am kill ${P}`);await esp(2);let vivo='';try{vivo=adb(`pidof ${P}`).trim()}catch{}ok('app cerrada',!vivo);
+await esp(3);adb(`kill -9 ${adb(`pidof ${P}`).trim()}`);await esp(3);let vivo='';try{vivo=adb(`pidof ${P}`).trim()}catch{}ok('app cerrada',!vivo);
 hora('010108592027.52');await esp(20);let n=avisos();ok('a las 09:00 llega el aviso con la app cerrada',n.some(x=>x.includes('Toma la lectura de la luz')),n.length);ok('con la fecha de la compañía',n.some(x=>x.includes('8 de enero')));
 adb('cmd statusbar expand-notifications');await esp(2);foto('5-aviso');
-ok('botón Más tarde',await tocar('Más tarde'));await esp(6);hora('010110002027.02');await esp(8);ok('vuelve en una hora',avisos().length>0);
+ok('botón Más tarde',await tocar('Más tarde'));await esp(6);ok('tras Más tarde se va el aviso',!avisos().length);hora('010110032027.00');await esp(15);ok('vuelve en una hora',avisos().length>0);
 adb('cmd statusbar expand-notifications');await esp(2);ok('botón Tomar lectura',await tocar('Tomar lectura'));await esp(6);foto('6-tomar');ok('abre Luz',/Luz/.test(await ev(`document.querySelector('h1').innerText`)));
 await ev(`(function(){var e=document.getElementById('lect');e.value='1700';document.getElementById('gl').click()})()`);await esp(2);await ev(`var q=document.getElementById('ps');q&&q.click()`);await esp(3);foto('7-lectura');
 ok('tomada la lectura, no quedan avisos de luz',await ev(`Capacitor.Plugins.LocalNotifications.getPending().then(function(r){return r.notifications.filter(function(n){return n.extra.s==='luz'}).length})`)===0);
