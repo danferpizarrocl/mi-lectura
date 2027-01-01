@@ -1,0 +1,9 @@
+{
+  "appId": "cl.milectura.app",
+  "appName": "Mi Lectura",
+  "webDir": "www",
+  "backgroundColor": "#232625",
+  "plugins": {
+    "LocalNotifications": {"smallIcon": "ic_aviso", "iconColor": "#1F7FB9"}
+  }
+}

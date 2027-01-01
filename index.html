@@ -112,7 +112,7 @@ summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:
 <script>
 (function(){
 'use strict';
-var APP_NAME=document.title,APP_VERSION='0.42',CLAVE='mi-lectura.v1',LIB=new URL('.',document.baseURI).href;
+var APP_NAME=document.title,APP_VERSION='0.43',CLAVE='mi-lectura.v1',LIB=new URL('.',document.baseURI).href;
 (function(){var c=document.getElementById('carga');c.querySelector('b').textContent=APP_NAME;c.querySelector('small').textContent='Versión '+APP_VERSION;c.addEventListener('animationend',function(){c.remove();exigirRespaldo()})})();
 var app=document.getElementById('app'),S=cargar(),vista={v:'inicio'},limpiarFoto=null;
 var TIPO={luz:{n:'Luz',u:'kWh'},agua:{n:'Agua',u:'m³'}};
@@ -130,7 +130,7 @@ function partir(){
     return d.get().then(function(q){if(!q.exists&&q.metadata&&q.metadata.fromCache)throw 0;return [d,q]})})})).then(function(r){
     var v=r[1].exists?JSON.parse(JSON.stringify(r[1].data())):{casas:[]};if(!valido(v))throw 0;S=v;nube=r[0];memoria=true;pintar()
   }).catch(function(){app.innerHTML='<h1>'+esc(APP_NAME)+'</h1><p class="mal">No pude cargar tus datos.</p><button class="pri" id="re">Reintentar</button>';click('re',partir)})}
-function guardar(){if(nube){subir();return true}if(!memoria)return false;try{localStorage.setItem(CLAVE,JSON.stringify(S));return true}catch(e){avisar('No se pudo guardar en este celular. Haz una copia de seguridad.');return false}}
+function guardar(){programar();if(nube){subir();return true}if(!memoria)return false;try{localStorage.setItem(CLAVE,JSON.stringify(S));return true}catch(e){avisar('No se pudo guardar en este celular. Haz una copia de seguridad.');return false}}
 function $(i){return document.getElementById(i)}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';'})}
 function N(v,d){return v==null?'—':v.toLocaleString('es-CL',{maximumFractionDigits:d==null?2:d})}
@@ -168,6 +168,8 @@ async function confirmarBorrado(t,que){
     document.body.appendChild(d);d.onclose=function(){d.remove();if(dlg===d)dlg=null;ok(res)};
     $('an').onclick=function(){d.close()};$('as').onclick=function(){res=true;d.close()};
     d.showModal();$('an').focus()})}
+/* En la app instalada (APK) hay funciones del celular: avisos, Descargas y botón atrás. */
+var NAT=window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform()&&Capacitor.Plugins||null;
 var memoria=true;try{localStorage.setItem(CLAVE+'.p','1');localStorage.removeItem(CLAVE+'.p')}catch(e){memoria=false}
 
 /* ---- Navegación: el botón atrás del celular vuelve a la pantalla anterior ---- */
@@ -268,6 +270,7 @@ function cuenta(d){return d.casas.map(function(c){var n=c.luz.hist.length+c.agua
 async function hacerCopia(){var nom='mi-lectura-copia-'+hoy()+'.txt',t=JSON.stringify({app:'mi-lectura',formato:1,version:APP_VERSION,fecha:hoy(),datos:S},null,1);
   if(nube){try{var w=await plazo(claude.use('downloads'));if(!w)throw {code:'no'};await w.save({filename:nom,data:new Blob([t],{type:'text/plain'})})}
     catch(e){return 'La copia no se guardó. '+(e&&e.code==='declined'?'Hay que aceptar la descarga cuando Claude pregunta.':e&&e.code==='host_unavailable'?'Esta app de Claude no permite guardar archivos. Abre el enlace de Mi Lectura en Chrome y hazla desde ahí.':e&&e.code==='rate_limited'?'Espera un momento y vuelve a intentarlo.':'Inténtalo de nuevo, o abre el enlace en Chrome.')}
+  }else if(NAT){try{await NAT.MiLectura.guardar({nombre:nom,texto:t})}catch(e){return 'La copia no se guardó. Revisa que el celular tenga espacio e inténtalo de nuevo.'}
   }else{var u=URL.createObjectURL(new Blob([t],{type:'text/plain'})),l=document.createElement('a');l.href=u;l.download=nom;l.click();setTimeout(function(){URL.revokeObjectURL(u)},9e3)}
   S.copia=hoy();guardar();return null}
 /* Con cada boleta nueva el respaldo es obligatorio: S.debe queda guardado hasta hacerlo, y se vuelve a pedir al abrir la app. */
@@ -308,12 +311,40 @@ function cuandoAvisa(k){var a=avisosDe(k),v=S.casas.length>1;return S.casas.map(
     else{var d=masDias(b.prox,-a.dias),h=masDias(b.prox,-1);t='Lectura de la compañía: '+dia(b.prox)+'. '+(x.lect?'Ya tomaste la lectura: no avisa.':!agenda().some(function(z){return z.casa===c.id&&z.s===k})?'Ya no quedan avisos para esa fecha.':a.uno||a.dias===1?'Avisa el '+dia(d)+'.':'Avisa desde el '+dia(d)+' hasta el '+dia(h)+'.')}
     return '<p>'+(v?'<b>'+esc(c.nombre)+'.</b> ':'')+esc(t)+'</p>'}).join('')||'<p>Todavía no hay casas.</p>'}
 function verAvisos(){
-  app.innerHTML=cab('Avisos')+'<p class="nota">Aquí dejas lista la configuración. Los avisos llegarán con la app instalada en tu celular (APK), no dentro de Claude.</p>'+['luz','agua'].map(function(k){var a=avisosDe(k),n=TIPO[k].n;
-    return '<section class="avs '+k+'"><div class="fi"><h2>'+n+'</h2><label class="sw"><input type="checkbox" role="switch" data-sw="'+k+'" aria-label="Avisos de '+n+'"'+(a.on?' checked':'')+'><i></i></label></div>'+(a.on?'<p><b>'+enDias(a.dias)+' antes</b>, '+(a.uno?'solo ese día':'todos los días')+'</p><div class="hrs">'+a.horas.map(function(h){return '<span>'+h+'</span>'}).join('')+'</div>'+cuandoAvisa(k):'<p>Avisos apagados.</p>')+'<button data-av="'+k+'" aria-label="Cambiar los avisos de '+n+'">Cambiar</button></section>'}).join('')+'<button id="cop">Copiar lo de Luz en Agua</button>';
+  app.innerHTML=cab('Avisos')+''+(NAT?'<div class="t" id="perm" hidden></div>':'<p class="nota">Aquí dejas lista la configuración. Los avisos llegan solo con la app instalada desde el archivo APK.</p>')+['luz','agua'].map(function(k){var a=avisosDe(k),n=TIPO[k].n;
+    return '<section class="avs '+k+'"><div class="fi"><h2>'+n+'</h2><label class="sw"><input type="checkbox" role="switch" data-sw="'+k+'" aria-label="Avisos de '+n+'"'+(a.on?' checked':'')+'><i></i></label></div>'+(a.on?'<p><b>'+enDias(a.dias)+' antes</b>, '+(a.uno?'solo ese día':'todos los días')+'</p><div class="hrs">'+a.horas.map(function(h){return '<span>'+h+'</span>'}).join('')+'</div>'+cuandoAvisa(k):'<p>Avisos apagados.</p>')+'<button data-av="'+k+'" aria-label="Cambiar los avisos de '+n+'">Cambiar</button></section>'}).join('')+'<button id="cop">Copiar lo de Luz en Agua</button>'+(NAT?'<button id="prob">Probar aviso ahora</button><p class="nota">Si los avisos llegan tarde o no llegan, en los ajustes de la app deja la batería "Sin restricciones".</p><button id="ajus">Ajustes de la app</button>':'');
+  if(NAT){verPermiso();click('prob',probarAviso);click('ajus',function(){NAT.MiLectura.ajustes()})}
   click('atras',volver);
   app.querySelectorAll('[data-sw]').forEach(function(e){e.onchange=function(){var y=scrollY;ponerAvisos(e.dataset.sw,{on:e.checked});verAvisos();scrollTo(0,y)}});
   app.querySelectorAll('[data-av]').forEach(function(e){e.onclick=function(){ir({v:'avi',s:e.dataset.av})}});
   click('cop',function(){ponerAvisos('agua',JSON.parse(JSON.stringify(avisosDe('luz'))));verAvisos();avisar('Agua quedó igual que Luz.')})}
+/* ---- Avisos en el celular (solo APK) ---- */
+var turno=Promise.resolve(),tp,CANAL='lecturas',TARDE=900000,PRUEBA=1999999;
+function programar(){if(!NAT)return;clearTimeout(tp);tp=setTimeout(function(){turno=turno.then(programarYa).catch(function(){})},300)}
+function aviso(id,a,cuando){return {id:id,title:a.titulo,body:a.texto,schedule:{at:cuando,allowWhileIdle:true},channelId:CANAL,actionTypeId:'lectura',extra:{c:a.casa,s:a.s}}}
+/* Se rehace completo en cada cambio: así nunca queda un aviso de una lectura ya tomada. */
+async function programarYa(){var L=NAT.LocalNotifications,l=agenda().slice(0,300),p=await L.checkPermissions();
+  if(p.display!=='granted'&&l.length&&/^prompt/.test(p.display))p=await L.requestPermissions();
+  var ya=(await L.getPending()).notifications.filter(function(n){var e=n.extra||{},c=S.casas.find(function(x){return x.id===e.c});return n.id!==PRUEBA&&(n.id<TARDE||!c||!c[e.s]||!avisosDe(e.s).on||c[e.s].lect)});
+  if(ya.length)await L.cancel({notifications:ya.map(function(n){return {id:n.id}})});
+  if(p.display==='granted'&&l.length)await L.schedule({notifications:l.map(function(a,i){return aviso(i+1,a,a.cuando)})});
+  if(vista.v==='avisos')verPermiso()}
+async function verPermiso(){var p=await NAT.LocalNotifications.checkPermissions(),e=$('perm');if(!e)return;e.hidden=p.display==='granted';if(e.hidden)return;
+  e.innerHTML='<p class="mal">Falta tu permiso: los avisos no van a llegar.</p><button class="pri" id="dar">Permitir avisos</button>';
+  click('dar',async function(){var q=await NAT.LocalNotifications.requestPermissions();if(q.display!=='granted')NAT.MiLectura.ajustes();programar();verPermiso()})}
+async function probarAviso(){var L=NAT.LocalNotifications,p=await L.requestPermissions();if(p.display!=='granted')return verPermiso();
+  var c=S.casas[0],k=c&&!c.luz.base&&c.agua.base?'agua':'luz';if(!c)return avisar('Primero agrega una casa.');
+  await L.schedule({notifications:[aviso(PRUEBA,{titulo:'Toma la lectura '+(k==='luz'?'de la luz':'del agua'),texto:'Este es un aviso de prueba.',casa:c.id,s:k},new Date(Date.now()+1e4))]});avisar('Bloquea el celular: el aviso llega en 10 segundos.')}
+/* Tocar el aviso abre ese servicio; "Más tarde" lo repite en una hora. */
+function abrirServicio(e){if(!e||!S.casas.some(function(c){return c.id===e.c})||vista.v==='serv'&&vista.c===e.c&&vista.s===e.s)return;
+  if(dlg&&dlg.fijo||vista.v==='boleta')return;ir({v:'serv',c:e.c,s:e.s})}
+function iniciarCelular(){if(!NAT)return;var L=NAT.LocalNotifications;
+  L.createChannel({id:CANAL,name:'Tomar la lectura',description:'Recordatorios antes de que pase la compañía',importance:4,visibility:1,vibration:true});
+  L.registerActionTypes({types:[{id:'lectura',actions:[{id:'tomar',title:'Tomar lectura'},{id:'tarde',title:'Más tarde'}]}]});
+  L.addListener('localNotificationActionPerformed',async function(a){var n=a.notification,e=n.extra||{};
+    if(a.actionId==='tarde'){await L.schedule({notifications:[aviso(TARDE+Math.floor(Date.now()/1e3)%1e5,{titulo:n.title,texto:n.body,casa:e.c,s:e.s},new Date(Date.now()+36e5))]});NAT.App.minimizeApp()}else abrirServicio(e)});
+  NAT.App.addListener('backButton',function(){if(dlg||vista.v!=='inicio')history.back();else NAT.App.minimizeApp()});
+  NAT.App.addListener('resume',programar);programar()}
 function parte(h){h=+h.slice(0,2);return h<6?'de la madrugada':h<12?'de la mañana':h===12?'del mediodía':h<20?'de la tarde':'de la noche'}
 function verAvi(){var k=vista.s,a=avisosDe(k);
   function cambia(c,foco){var y=scrollY;ponerAvisos(k,c);verAvi();scrollTo(0,y);var e=foco&&$(foco);if(e)e.focus({preventScroll:true})}
@@ -807,7 +838,7 @@ function revFin(){onscroll=null;var d=vista.d,ma=[2,4].map(comprobar).filter(fun
 document.addEventListener('focusin',function(e){if(e.target.tagName==='INPUT')e.target.enterKeyHint='done'});
 document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();e.target.blur()}});
 window.MiLectura={aguaFoto:aguaFoto,luz:luz,buscarCliente:buscarCliente};
-partir();
+partir();iniciarCelular();
 /* Sin internet: solo en la app publicada, no dentro de Claude ni en la APK, que ya trae todo adentro. */
 if('serviceWorker' in navigator&&window.top===window&&/\.github\.io$|^localhost$/.test(location.hostname)&&!window.claude&&!window.Capacitor)addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v='+APP_VERSION).catch(function(){})});
 })();

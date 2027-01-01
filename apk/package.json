@@ -1,0 +1,16 @@
+{
+  "name": "mi-lectura-apk",
+  "private": true,
+  "description": "Envuelve la app de la carpeta de arriba en una APK con avisos. La versión sale de APP_VERSION en index.html.",
+  "scripts": {
+    "www": "node copiar.js",
+    "sync": "node copiar.js && cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/cli": "^9.2.1",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/local-notifications": "^9.0.1"
+  }
+}
