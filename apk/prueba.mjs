@@ -11,7 +11,7 @@ const ev=async(js,gesto)=>{let t;for(let i=0;i<20&&!t;i++){try{const pid=adb(`pi
   const w=new WebSocket(t.webSocketDebuggerUrl);await new Promise((a,b)=>{w.onopen=a;w.onerror=b});
   const r=await new Promise((a,b)=>{w.onmessage=m=>{const d=JSON.parse(m.data);if(d.id===1)a(d)};setTimeout(()=>b(new Error('sin respuesta')),20000);w.send(JSON.stringify({id:1,method:'Runtime.evaluate',params:{expression:js,awaitPromise:true,returnByValue:true,userGesture:!!gesto}}))});w.close();
   if(r.result.exceptionDetails)throw Error(JSON.stringify(r.result.exceptionDetails).slice(0,400));return r.result.result.value};
-const tocar=async txt=>{for(let i=0;i<4;i++){adb('uiautomator dump /sdcard/v.xml');const x=adb('cat /sdcard/v.xml'),m=new RegExp(`text=.${txt}.[^>]*?bounds=.\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]`,'i').exec(x);if(m){adb(`input tap ${(+m[1]+ +m[3])/2|0} ${(+m[2]+ +m[4])/2|0}`);return true}await esp(1)}return false};
+const tocar=async txt=>{for(let i=0;i<12;i++){let x='';try{adb('rm -f /sdcard/v.xml; uiautomator dump /sdcard/v.xml');x=adb('cat /sdcard/v.xml')}catch{}const m=new RegExp(`text=.${txt}.[^>]*?bounds=.\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]`,'i').exec(x);if(m){adb(`input tap ${(+m[1]+ +m[3])/2|0} ${(+m[2]+ +m[4])/2|0}`);return true}await esp(1)}return false};
 const avisos=()=>adb('dumpsys notification --noredact').split('NotificationRecord(').filter(x=>x.includes(`pkg=${P}`));
 const hora=h=>adb(`date ${h}`);
 const ini={casas:[{id:'a',nombre:'Casa 1',luz:{hist:[],base:{act:1598,cons:105,fAct:'2026-12-10',prox:'2027-01-08',total:25900,unit:271.8,fijo:1077}},agua:{hist:[],base:{act:211,cons:9,fAct:'2026-12-22',prox:'2027-01-21',total:20360}}}]};
@@ -19,7 +19,7 @@ const ini={casas:[{id:'a',nombre:'Casa 1',luz:{hist:[],base:{act:1598,cons:105,f
 sh('adb root');await esp(3);adb('settings put global auto_time 0');adb('settings put global auto_time_zone 0');adb('setprop persist.sys.timezone America/Santiago');hora('010108002027.00');
 sh('adb install -r android/app/build/outputs/apk/debug/app-debug.apk');adb(`am start -W -n ${P}/.MainActivity`);await esp(1);foto('1-carga');await esp(7);
 await ev(`localStorage.setItem('mi-lectura.v1',${JSON.stringify(JSON.stringify(ini))});location.reload()`);await esp(6);foto('2-permiso');
-ok('pide permiso de avisos',await tocar('(Allow|Permitir)'));await esp(3);foto('3-inicio');await ver('tras permiso');
+ok('pide permiso de avisos',await tocar('(?:Allow|Permitir)'));await esp(3);foto('3-inicio');await ver('tras permiso');
 ok('corre como app del celular',await ev(`Capacitor.getPlatform()`)==='android');
 const al=adb('dumpsys alarm').split('\n').filter(l=>/RTC_WAKEUP/.test(l)&&l.includes(P)).length;ok('42 alarmas programadas ('+al+')',al>=42);
 await ev(`document.getElementById('datos').click()`);await esp(1);await ev(`document.getElementById('avisos').click()`);await esp(1);foto('4-avisos');
