@@ -1,7 +1,8 @@
 /* Prueba en un Android emulado: programa los avisos, adelanta el reloj y comprueba que llegan. */
 import {execSync} from 'node:child_process';import fs from 'node:fs';
 const P='cl.milectura.app',F='fotos';fs.mkdirSync(F,{recursive:true});
-const sh=c=>execSync(c,{encoding:'utf8',maxBuffer:5e7}),adb=c=>sh(`adb shell "${c}"`),esp=s=>new Promise(r=>setTimeout(r,s*1e3));
+/* Si la conexión con el emulador se corta un momento, espera y repite. */
+const sh=c=>{for(let i=0;;i++){try{return execSync(c,{encoding:'utf8',maxBuffer:5e7})}catch(e){if(i>7||!/offline|closed|not found|unable to connect/.test(e.stderr||''))throw e;execSync('sleep 5')}}},adb=c=>sh(`adb shell "${c}"`),esp=s=>new Promise(r=>setTimeout(r,s*1e3));
 let mal=0;const ok=(n,c,x='')=>{console.log(c?'ok ':'MAL',n,c?'':x);if(!c)mal++};
 const foto=n=>{try{sh(`adb exec-out screencap -p > ${F}/${n}.png`);const b=sh(`convert ${F}/${n}.png -resize 300x -quality 55 jpg:- | base64 -w 3000`);b.trim().split('\n').forEach(l=>console.log('FOTO '+n+' '+l))}catch(e){console.log('sin foto',e.message.slice(0,200))}};
 const ver=async n=>{try{console.log('ESTADO',n,await ev(`(async()=>{const L=Capacitor.Plugins.LocalNotifications;return JSON.stringify({h1:(document.querySelector('h1')||{}).innerText,fecha:String(new Date()),perm:await L.checkPermissions(),pend:(await L.getPending()).notifications.length,datos:(localStorage['mi-lectura.v1']||'').length,plug:Object.keys(Capacitor.Plugins),dlg:!!document.querySelector('dialog')})})()`))}catch(e){console.log('ESTADO',n,'error',e.message)}};
@@ -16,7 +17,7 @@ const avisos=()=>adb('dumpsys notification --noredact').split('NotificationRecor
 const hora=h=>adb(`date ${h}`);
 const ini={casas:[{id:'a',nombre:'Casa 1',luz:{hist:[],base:{act:1598,cons:105,fAct:'2026-12-10',prox:'2027-01-08',total:25900,unit:271.8,fijo:1077}},agua:{hist:[],base:{act:211,cons:9,fAct:'2026-12-22',prox:'2027-01-21',total:20360}}}]};
 
-sh('adb root');await esp(3);adb('settings put global auto_time 0');adb('settings put global auto_time_zone 0');adb('setprop persist.sys.timezone America/Santiago');hora('010108002027.00');
+await esp(15);sh('adb root');await esp(3);sh('adb wait-for-device');adb('settings put global auto_time 0');adb('settings put global auto_time_zone 0');adb('setprop persist.sys.timezone America/Santiago');hora('010108002027.00');
 sh('adb install -r android/app/build/outputs/apk/debug/app-debug.apk');adb(`am start -W -n ${P}/.MainActivity`);await esp(1);foto('1-carga');await esp(7);
 await ev(`localStorage.setItem('mi-lectura.v1',${JSON.stringify(JSON.stringify(ini))});location.reload()`);await esp(6);foto('2-permiso');
 ok('pide permiso de avisos',await tocar('(?:Allow|Permitir)'));await esp(3);foto('3-inicio');await ver('tras permiso');
