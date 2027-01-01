@@ -1,12 +1,12 @@
 /* Prueba en un Android emulado: programa los avisos, adelanta el reloj y comprueba que llegan. */
-import {execSync} from 'node:child_process';import fs from 'node:fs';
+import {execSync,spawn} from 'node:child_process';import fs from 'node:fs';
 const P='cl.milectura.app',F='fotos';fs.mkdirSync(F,{recursive:true});
 /* Si la conexión con el emulador se corta un momento, espera y repite. */
 const sh=c=>{for(let i=0;;i++){try{return execSync(c,{encoding:'utf8',maxBuffer:5e7})}catch(e){if(i>7||!/offline|closed|not found|unable to connect/.test(e.stderr||''))throw e;execSync('sleep 5')}}},adb=c=>sh(`adb shell "${c}"`),esp=s=>new Promise(r=>setTimeout(r,s*1e3));
 let mal=0;const ok=(n,c,x='')=>{console.log(c?'ok ':'MAL',n,c?'':x);if(!c)mal++};
 const foto=n=>{try{sh(`adb exec-out screencap -p > ${F}/${n}.png`);const b=sh(`convert ${F}/${n}.png -resize 300x -quality 55 jpg:- | base64 -w 3000`);b.trim().split('\n').forEach(l=>console.log('FOTO '+n+' '+l))}catch(e){console.log('sin foto',e.message.slice(0,200))}};
 const ver=async n=>{try{console.log('ESTADO',n,await ev(`(async()=>{const L=Capacitor.Plugins.LocalNotifications;return JSON.stringify({h1:(document.querySelector('h1')||{}).innerText,fecha:String(new Date()),perm:await L.checkPermissions(),pend:(await L.getPending()).notifications.length,datos:(localStorage['mi-lectura.v1']||'').length,plug:Object.keys(Capacitor.Plugins),dlg:!!document.querySelector('dialog')})})()`))}catch(e){console.log('ESTADO',n,'error',e.message)}};
-const registro=()=>{try{console.log(adb('logcat -d').split('\n').filter(l=>/Capacitor|chromium|AndroidRuntime/.test(l)).slice(-60).map(l=>'LOG '+l.slice(0,300)).join('\n'))}catch{}};
+const registro=()=>{try{console.log(fs.readFileSync('registro.txt','utf8').split('\n').filter(l=>/Capacitor|chromium|AndroidRuntime|DEBUG|FATAL/.test(l)&&!/StrictMode|Cronet/.test(l)).slice(-60).map(l=>'LOG '+l.slice(0,300)).join('\n'))}catch{}};
 process.on('uncaughtException',e=>{console.log('FALLO',e.message.slice(0,500));foto('fallo');registro();process.exit(1)});
 const ev=async(js,gesto)=>{let t;for(let i=0;i<20&&!t;i++){try{const pid=adb(`pidof ${P}`).trim();sh(`adb forward tcp:9222 localabstract:webview_devtools_remote_${pid}`);t=(await(await fetch('http://localhost:9222/json')).json()).find(x=>/localhost/.test(x.url))}catch{}if(!t)await esp(1)}
   const w=new WebSocket(t.webSocketDebuggerUrl);await new Promise((a,b)=>{w.onopen=a;w.onerror=b});
@@ -17,7 +17,7 @@ const avisos=()=>adb('dumpsys notification --noredact').split('NotificationRecor
 const hora=h=>adb(`date ${h}`);
 const ini={casas:[{id:'a',nombre:'Casa 1',luz:{hist:[],base:{act:1598,cons:105,fAct:'2026-12-10',prox:'2027-01-08',total:25900,unit:271.8,fijo:1077}},agua:{hist:[],base:{act:211,cons:9,fAct:'2026-12-22',prox:'2027-01-21',total:20360}}}]};
 
-await esp(15);sh('adb root');await esp(3);sh('adb wait-for-device');adb('settings put global auto_time 0');adb('settings put global auto_time_zone 0');adb('setprop persist.sys.timezone America/Santiago');hora('010108002027.00');
+await esp(15);sh('adb root');await esp(3);sh('adb wait-for-device');{const f=fs.openSync('registro.txt','w');spawn('adb',['logcat'],{stdio:['ignore',f,'ignore'],detached:true}).unref()}adb('settings put global auto_time 0');adb('settings put global auto_time_zone 0');adb('setprop persist.sys.timezone America/Santiago');hora('010108002027.00');
 sh('adb install -r android/app/build/outputs/apk/debug/app-debug.apk');adb(`am start -W -n ${P}/.MainActivity`);await esp(1);foto('1-carga');await esp(7);
 await ev(`localStorage.setItem('mi-lectura.v1',${JSON.stringify(JSON.stringify(ini))});location.reload()`);await esp(6);foto('2-permiso');
 ok('pide permiso de avisos',await tocar('(?:Allow|Permitir)'));await esp(3);foto('3-inicio');await ver('tras permiso');
@@ -31,7 +31,7 @@ await esp(3);adb(`kill -9 ${adb(`pidof ${P}`).trim()}`);await esp(3);let vivo=''
 hora('010108592027.52');await esp(20);let n=avisos();ok('a las 09:00 llega el aviso con la app cerrada',n.some(x=>x.includes('Toma la lectura de la luz')),n.length);ok('con la fecha de la compañía',n.some(x=>x.includes('8 de enero')));
 adb('cmd statusbar expand-notifications');await esp(2);foto('5-aviso');
 ok('botón Más tarde',await tocar('Más tarde'));await esp(6);ok('tras Más tarde se va el aviso',!avisos().length);hora('010110032027.00');await esp(15);ok('vuelve en una hora',avisos().length>0);
-adb('cmd statusbar expand-notifications');await esp(2);ok('botón Tomar lectura',await tocar('Tomar lectura'));await esp(6);foto('6-tomar');ok('abre Luz',/Luz/.test(await ev(`document.querySelector('h1').innerText`)));
+adb('cmd statusbar expand-notifications');await esp(2);ok('botón Tomar lectura',await tocar('Tomar lectura'));let h='';for(let i=0;i<12&&!/Luz/.test(h);i++){await esp(1);h=await ev(`(document.querySelector('h1')||{}).innerText||''`)}ok('abre Luz',/Luz/.test(h),h);foto('6-tomar');
 await ev(`(function(){var e=document.getElementById('lect');e.value='1700';document.getElementById('gl').click()})()`);await esp(2);await ev(`var q=document.getElementById('ps');q&&q.click()`);await esp(3);foto('7-lectura');
 ok('tomada la lectura, no quedan avisos de luz',await ev(`Capacitor.Plugins.LocalNotifications.getPending().then(function(r){return r.notifications.filter(function(n){return n.extra.s==='luz'}).length})`)===0);
 try{await ev(`document.getElementById('cam').click()`,true);await esp(5);const top=adb('dumpsys activity activities').split('\n').filter(l=>/ResumedActivity/.test(l)).join();foto('8-camara');ok('Sacar foto abre la cámara',/camera/i.test(top),top)}catch(e){ok('cámara',false,e.message)}
