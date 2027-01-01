@@ -3,7 +3,10 @@ import {execSync} from 'node:child_process';import fs from 'node:fs';
 const P='cl.milectura.app',F='fotos';fs.mkdirSync(F,{recursive:true});
 const sh=c=>execSync(c,{encoding:'utf8',maxBuffer:5e7}),adb=c=>sh(`adb shell "${c}"`),esp=s=>new Promise(r=>setTimeout(r,s*1e3));
 let mal=0;const ok=(n,c,x='')=>{console.log(c?'ok ':'MAL',n,c?'':x);if(!c)mal++};
-const foto=n=>{try{sh(`adb exec-out screencap -p > ${F}/${n}.png`)}catch{}};
+const foto=n=>{try{sh(`adb exec-out screencap -p > ${F}/${n}.png`);const b=sh(`convert ${F}/${n}.png -resize 300x -quality 55 jpg:- | base64 -w 3000`);b.trim().split('\n').forEach(l=>console.log('FOTO '+n+' '+l))}catch(e){console.log('sin foto',e.message.slice(0,200))}};
+const ver=async n=>{try{console.log('ESTADO',n,await ev(`(async()=>{const L=Capacitor.Plugins.LocalNotifications;return JSON.stringify({h1:(document.querySelector('h1')||{}).innerText,fecha:String(new Date()),perm:await L.checkPermissions(),pend:(await L.getPending()).notifications.length,datos:(localStorage['mi-lectura.v1']||'').length,plug:Object.keys(Capacitor.Plugins),dlg:!!document.querySelector('dialog')})})()`))}catch(e){console.log('ESTADO',n,'error',e.message)}};
+const registro=()=>{try{console.log(adb('logcat -d').split('\n').filter(l=>/Capacitor|chromium|AndroidRuntime/.test(l)).slice(-60).map(l=>'LOG '+l.slice(0,300)).join('\n'))}catch{}};
+process.on('uncaughtException',e=>{console.log('FALLO',e.message.slice(0,500));foto('fallo');registro();process.exit(1)});
 const ev=async(js,gesto)=>{let t;for(let i=0;i<20&&!t;i++){try{const pid=adb(`pidof ${P}`).trim();sh(`adb forward tcp:9222 localabstract:webview_devtools_remote_${pid}`);t=(await(await fetch('http://localhost:9222/json')).json()).find(x=>/localhost/.test(x.url))}catch{}if(!t)await esp(1)}
   const w=new WebSocket(t.webSocketDebuggerUrl);await new Promise((a,b)=>{w.onopen=a;w.onerror=b});
   const r=await new Promise((a,b)=>{w.onmessage=m=>{const d=JSON.parse(m.data);if(d.id===1)a(d)};setTimeout(()=>b(new Error('sin respuesta')),20000);w.send(JSON.stringify({id:1,method:'Runtime.evaluate',params:{expression:js,awaitPromise:true,returnByValue:true,userGesture:!!gesto}}))});w.close();
@@ -16,11 +19,11 @@ const ini={casas:[{id:'a',nombre:'Casa 1',luz:{hist:[],base:{act:1598,cons:105,f
 sh('adb root');await esp(3);adb('settings put global auto_time 0');adb('settings put global auto_time_zone 0');adb('setprop persist.sys.timezone America/Santiago');hora('010108002027.00');
 sh('adb install -r android/app/build/outputs/apk/debug/app-debug.apk');adb(`am start -W -n ${P}/.MainActivity`);await esp(1);foto('1-carga');await esp(7);
 await ev(`localStorage.setItem('mi-lectura.v1',${JSON.stringify(JSON.stringify(ini))});location.reload()`);await esp(6);foto('2-permiso');
-ok('pide permiso de avisos',await tocar('(Allow|Permitir)'));await esp(3);foto('3-inicio');
+ok('pide permiso de avisos',await tocar('(Allow|Permitir)'));await esp(3);foto('3-inicio');await ver('tras permiso');
 ok('corre como app del celular',await ev(`Capacitor.getPlatform()`)==='android');
 const al=adb('dumpsys alarm').split('\n').filter(l=>/RTC_WAKEUP/.test(l)&&l.includes(P)).length;ok('42 alarmas programadas ('+al+')',al>=42);
 await ev(`document.getElementById('datos').click()`);await esp(1);await ev(`document.getElementById('avisos').click()`);await esp(1);foto('4-avisos');
-adb('input keyevent 4');await esp(1);ok('atrás físico vuelve a Mis datos',await ev(`document.querySelector('h1').innerText`)==='Mis datos');
+await ver('en avisos');adb('input keyevent 4');await esp(2);await ver("tras atras");ok('atrás físico vuelve a Mis datos',await ev(`document.querySelector('h1').innerText`)==='Mis datos');
 await ev(`document.getElementById('copia').click()`);await esp(2);const ar=adb('ls /sdcard/Download');ok('copia en Descargas',/mi-lectura-copia-2027-01-01/.test(ar),ar);
 adb('input keyevent 4');await esp(1);adb('input keyevent 4');await esp(1);ok('atrás en el inicio sale',!adb('dumpsys activity activities').split('\n').some(l=>/ResumedActivity/.test(l)&&l.includes(P)));
 adb(`am kill ${P}`);await esp(2);let vivo='';try{vivo=adb(`pidof ${P}`).trim()}catch{}ok('app cerrada',!vivo);
@@ -31,4 +34,4 @@ adb('cmd statusbar expand-notifications');await esp(2);ok('botón Tomar lectura'
 await ev(`(function(){var e=document.getElementById('lect');e.value='1700';document.getElementById('gl').click()})()`);await esp(2);await ev(`var q=document.getElementById('ps');q&&q.click()`);await esp(3);foto('7-lectura');
 ok('tomada la lectura, no quedan avisos de luz',await ev(`Capacitor.Plugins.LocalNotifications.getPending().then(function(r){return r.notifications.filter(function(n){return n.extra.s==='luz'}).length})`)===0);
 try{await ev(`document.getElementById('cam').click()`,true);await esp(5);const top=adb('dumpsys activity activities').split('\n').filter(l=>/ResumedActivity/.test(l)).join();foto('8-camara');ok('Sacar foto abre la cámara',/camera/i.test(top),top)}catch(e){ok('cámara',false,e.message)}
-console.log(mal?mal+' fallas':'TODO BIEN');process.exit(mal?1:0);
+if(mal)registro();console.log(mal?mal+' fallas':'TODO BIEN');process.exit(mal?1:0);

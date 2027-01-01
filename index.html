@@ -337,7 +337,7 @@ function verAvisos(){
   click('cop',function(){ponerAvisos('agua',JSON.parse(JSON.stringify(avisosDe('luz'))));verAvisos();avisar('Agua quedó igual que Luz.')})}
 /* ---- Avisos en el celular (solo APK) ---- */
 var turno=Promise.resolve(),tp,CANAL='lecturas',TARDE=900000,PRUEBA=1999999;
-function programar(){if(!NAT)return;clearTimeout(tp);tp=setTimeout(function(){turno=turno.then(programarYa).catch(function(){})},300)}
+function programar(){if(!NAT)return;clearTimeout(tp);tp=setTimeout(function(){turno=turno.then(programarYa).catch(function(e){console.error('Avisos: '+(e&&e.message||e))})},300)}
 function aviso(id,a,cuando){return {id:id,title:a.titulo,body:a.texto,schedule:{at:cuando,allowWhileIdle:true},channelId:CANAL,actionTypeId:'lectura',extra:{c:a.casa,s:a.s}}}
 /* Se rehace completo en cada cambio: así nunca queda un aviso de una lectura ya tomada. */
 async function programarYa(){var L=NAT.LocalNotifications,l=agenda().slice(0,300),p=await L.checkPermissions();
